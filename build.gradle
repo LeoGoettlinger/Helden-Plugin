@@ -27,7 +27,10 @@ repositories {
             }
         }
         filter {
+            // Paper API and its Mojang/Bungee dependencies are published in Paper's Maven repository.
             includeGroup('io.papermc.paper')
+            includeGroup('com.mojang')
+            includeGroup('net.md-5')
         }
     }
 }
