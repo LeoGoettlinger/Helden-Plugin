@@ -1,0 +1,340 @@
+# ╔══════════════════════════════════════════╗
+# ║    MinecraftHelden Config v3.11           ║
+# ║    Author: SampleCraft                   ║
+# ╚══════════════════════════════════════════╝
+
+start-herzen: 3
+spiel-aktiv: true
+actionbar-ticks: 10
+prefix: §8[§cSC Helden Plugin§8] §r
+tod-broadcast: true
+
+# ──────────────────────────────────────────
+# NAMETAGS
+# ──────────────────────────────────────────
+nametags:
+  # Nametags global an oder aus
+  aktiv: false
+  # Diese Spieler haben IMMER sichtbare Nametags (auch wenn global aus)
+  # Spielernamen eintragen:
+  ausnahmen:
+  - Sample_Craft
+#  - Steve
+#  - Alex
+
+# ──────────────────────────────────────────
+# COMBAT-SYSTEM
+# ──────────────────────────────────────────
+combat:
+  combat-log-aktiv: true
+  command-lock-aktiv: true
+  sekunden-pro-treffer: 18
+  max-dauer: 800
+  min-dauer: 5
+  nachricht-start: §cDu bist jetzt im Kampf! Nicht ausloggen!
+  nachricht-ende: §aDu bist nicht mehr im Kampf.
+  logout-nachricht: |-
+    §c§lCombat-Log!
+    §r§7Du hast dich im Kampf ausgeloggt und ein Herz verloren!
+  command-lock-nachricht: §cDu kannst im Kampf keine Befehle benutzen! §8(§e{sekunden}s§8)
+  erlaubte-commands:
+  - me
+  - msg
+  - tell
+  - w
+  - r
+  - reply
+  - ec
+  - enderchest
+# ──────────────────────────────────────────
+# AUSGESCHIEDEN-SYSTEM
+# ──────────────────────────────────────────
+ausgeschieden:
+
+  # Was passiert wenn ein Spieler alle Herzen verliert?
+  # Optionen: KICK | SPECTATOR | TEMPBAN | PERMABAN
+  methode: TEMPBAN
+
+  # ── KICK ────────────────────────────────
+  # Spieler wird beim Ausscheiden und bei jedem Login gekickt.
+  kick:
+    nachricht: |-
+      §c§lDu bist AUSGESCHIEDEN!
+      §r§7Du hast alle Herzen verloren!
+
+  # ── SPECTATOR ───────────────────────────
+  # Spieler wird in den Zuschauer-Modus versetzt.
+  spectator:
+    # Soll es ein Zeitlimit geben nach dem der Spieler zurückkommt?
+    zeitlimit-aktiv: true
+    # Wie lange soll der Spieler Zuschauer bleiben? (d/h/m/s)
+    dauer: 3d
+    nachricht-beim-ausscheiden: "§c§lDu bist AUSGESCHIEDEN! §7Du wurdest in den Zuschauer-Modus versetzt."
+    nachricht-beim-login: "§c§lDu bist ausgeschieden. §7Du bist im Zuschauer-Modus."
+
+  # ── TEMPBAN ─────────────────────────────
+  # Spieler wird für eine bestimmte Zeit gebannt.
+  tempban:
+    # Wie lange soll der Bann dauern? (d/h/m/s)
+    dauer: 7d
+    kick-nachricht: |-
+      §c§lDu bist AUSGESCHIEDEN!
+      §r§7Du wurdest für §e{zeit} §7gebannt.
+      §7Versuche es danach erneut.
+
+  # ── PERMABAN ────────────────────────────
+  # Spieler wird permanent gebannt (nur per /mh unban aufhebbar).
+  permaban:
+    kick-nachricht: |-
+      §c§lDu bist PERMANENT AUSGESCHIEDEN!
+      §r§7Du hast alle Herzen verloren.
+      §7Kontaktiere einen Admin für eine zweite Chance.
+
+  # ── COMEBACK ────────────────────────────
+  # Gilt für SPECTATOR (nach Ablauf Zeitlimit) und TEMPBAN (nach Ablauf Bann).
+  comeback:
+    # true = Spieler kommt mit reduzierten Herzen zurück
+    # false = Spieler kommt mit vollen Start-Herzen zurück
+    aktiv: true
+    # Mit wie vielen Herzen kommt der Spieler zurück? (nur wenn aktiv: true)
+    herzen: 1
+    nachricht: "§a§lWillkommen zurück! §7Du startest mit §e{herzen} §7Herz(en) neu."
+# ──────────────────────────────────────────
+# LINKED HEART
+# ──────────────────────────────────────────
+linked-heart:
+  aktiv: true
+  modus: MANUELL
+  partner-tod-nachricht: '§c💔 Dein Linked Partner §e{partner} §chat ein Herz verloren!
+    §7Noch: {herzen}'
+
+# ──────────────────────────────────────────
+# ITEM-LIMITS
+# ──────────────────────────────────────────
+item-limits-aktiv: false
+item-limits:
+  ENDER_PEARL: 16
+  WIND_CHARGE: 16
+  GOLDEN_APPLE: 6
+  ENCHANTED_GOLDEN_APPLE: 1
+  CHORUS_FRUIT: 16
+  TOTEM_OF_UNDYING: 1
+  FIRE_RESISTANCE: 3
+  SPEED: 3
+  STRENGTH: 3
+  INSTANT_HEALTH: 6
+  SLOW_FALLING: 3
+  INVISIBILITY: 2
+
+item-limit-nachricht: '§cLimit: Maximal §e{limit}x §c{item}§c!'
+
+# ──────────────────────────────────────────
+# COUNTDOWN & RANDOM-TP
+# ──────────────────────────────────────────
+countdown:
+  dauer: 120
+  bossbar-farbe: RED
+  bossbar-titel: '§c§lSpiel startet in: §e{zeit}'
+  start-nachricht: §6§lDer Countdown läuft! Ihr werdet in {zeit} verteilt!
+  tp-nachricht: §a§lLos geht's! Ihr wurdet verteilt!
+
+randomtp:
+  radius: 5000
+  center-x: 0
+  center-z: 0
+  welt: world
+  max-versuche: 50
+
+# ──────────────────────────────────────────
+# COMBAT BOSSBAR
+# ──────────────────────────────────────────
+combat-bossbar:
+  # Farbe der normalen Combat-Bossbar
+  # Optionen: PINK, BLUE, RED, GREEN, YELLOW, PURPLE, WHITE
+  farbe: WHITE
+  titel: '§f⚔ Combat: §e{sekunden}s'
+
+# ──────────────────────────────────────────
+# DUELS
+# ──────────────────────────────────────────
+duels:
+  aktiv: true
+  # Wie viele Duelle hat jeder Spieler standardmäßig
+  standard-anzahl: 2
+  # Countdown vor dem Duel in Sekunden
+  countdown-dauer: 60
+  # Bossbar-Farbe während des Duel-Countdowns
+  countdown-farbe: YELLOW
+  # Bossbar-Farbe während des Duel-Combats (immer Blau, Text anpassbar)
+  duel-combat-farbe: RED
+  duel-combat-titel: §9§lDuel Combat
+  # Duel-Spawn (wo die Spieler vor dem Duel hingeTPt werden)
+  spawn:
+    welt: world
+    x: -53.5
+    y: 120.0
+    z: 2.5
+  # Warnung nach Countdown im Chat
+  warnung: true
+  warnung-text:
+  - §8§m================================
+  - '§e§lDUEL REGELN:'
+  - §7• Töte deinen Gegner um das Duel zu gewinnen
+  - §7• Du verlierst §c§lKEINE §7Helden-Herzen
+  - §7• Verlassen des Duels = Niederlage
+  - §7• Du wirst nach dem Duel zurück teleportiert
+  - §8§m================================
+  # Wie lange der Gewinner Zeit hat Items zu looten bevor er zurück geTPt wird (Sekunden)
+  gewinner-tp-verzoegerung: 90
+  # Request läuft nach X Sekunden ab
+  request-timeout: 60
+
+# ──────────────────────────────────────────
+# ITEM NUTZUNGS-LIMITS (während Combat)
+# ──────────────────────────────────────────
+# Wie viele Male darf ein Item PRO COMBAT genutzt werden?
+# Inventargröße wird NICHT begrenzt – nur die Nutzung im Combat!
+# Nach Combat-Ende wird der Zähler zurückgesetzt.
+item-nutzungs-limits:
+  ENDER_PEARL: 44
+  WIND_CHARGE: 48
+  GOLDEN_APPLE: 48
+  ENCHANTED_GOLDEN_APPLE: 2
+  CHORUS_FRUIT: 46
+  TOTEM_OF_UNDYING: 0
+  FIRE_RESISTANCE: 2
+  SPEED: 2
+  STRENGTH: 2
+  INSTANT_HEALTH: 4
+  SLOW_FALLING: 2
+  INVISIBILITY: 1
+
+item-nutzungs-limit-nachricht: §cLimit erreicht! Du kannst §e{item} §cim Combat nicht
+  mehr nutzen! §8(§e{genutzt}/{limit}§8)
+
+# ──────────────────────────────────────────
+# DUEL NUTZUNGS-LIMITS (nur während Duels)
+# ──────────────────────────────────────────
+# Gilt NUR während eines aktiven Duels – unabhängig von item-nutzungs-limits!
+duel-nutzungs-limits-aktiv: true
+duel-nutzungs-limits:
+  ENDER_PEARL: 80
+  WIND_CHARGE: 60
+  GOLDEN_APPLE: 120
+  ENCHANTED_GOLDEN_APPLE: 8
+  CHORUS_FRUIT: 56
+  TOTEM_OF_UNDYING: 0
+  FIRE_RESISTANCE: 1
+  SPEED: 1
+  STRENGTH: 1
+  INSTANT_HEALTH: 3
+  SLOW_FALLING: 1
+  INVISIBILITY: 1
+
+duel-nutzungs-limit-nachricht: §cDuel-Limit erreicht! Du kannst §e{item} §cim Duel
+  nicht mehr nutzen! §8(§e{genutzt}/{limit}§8)
+
+# ──────────────────────────────────────────
+# TEAM-DUEL NUTZUNGS-LIMITS (nur während Team-Duels)
+# ──────────────────────────────────────────
+# Gilt NUR während eines aktiven Team-Duels – separat von 1v1-Duel-Limits!
+team-duel-nutzungs-limits-aktiv: true
+team-duel-nutzungs-limits:
+  ENDER_PEARL: 80
+  WIND_CHARGE: 60
+  GOLDEN_APPLE: 120
+  ENCHANTED_GOLDEN_APPLE: 8
+  CHORUS_FRUIT: 56
+  TOTEM_OF_UNDYING: 0
+  FIRE_RESISTANCE: 1
+  SPEED: 1
+  STRENGTH: 1
+  INSTANT_HEALTH: 3
+  SLOW_FALLING: 1
+  INVISIBILITY: 1
+
+team-duel-nutzungs-limit-nachricht: §cTeam-Duel-Limit erreicht! Du kannst §e{item} §cim Team-Duel nicht mehr nutzen! §8(§e{genutzt}/{limit}§8)
+
+# ──────────────────────────────────────────
+# README (/readme)
+# ──────────────────────────────────────────
+readme:
+- §8§m================================
+- §c§lMINECRAFT HELDEN §8- §eSpielanleitung
+- §8§m================================
+- '§e§lHerzen-System:'
+- §7Jeder Spieler startet mit §b{start-herzen} §7Helden-Herzen.
+- §7Du verlierst ein Herz §c§lnur wenn du im Combat stirbst§7.
+- §7Stirbst du ohne Combat (Monster, Fall, Feuer...) §8→ §7kein Herz-Verlust!
+- §7Bei §c0 Herzen §7wechselst du ins §c§lLinked-Heart §7- dein Partner
+- §7verliert dann bei deinem Combat-Tod ein Herz. Sind beide auf
+- §7Linked-Heart, scheiden beide aus.
+- ''
+- '§e§lCombat-System:'
+- §7Combat startet wenn ein anderer Spieler dich trifft.
+- §7Bei einem Treffer bekommst du §e{sekunden-pro-treffer}s §7Combat.
+- '§7Max. Combat-Zeit: §e{max-dauer}s §8| §7Min.: §e{min-dauer}s'
+- §7Stirbst du im Combat §8→ §c§l-1 Herz§7!
+- §7Loggst du im Combat aus §8→ §c§l-1 Herz §7(Combat-Log)
+- §7Im Combat sind die meisten Befehle gesperrt.
+- ''
+- '§e§lItem-Limits im Combat §8(Nutzungen pro Combat)§e:'
+- §7{item-nutzungs-limits}
+- ''
+- '§e§l1v1-Duel-System:'
+- §7Jeder Spieler hat §e{duel-anzahl} §71v1-Duelle.
+- §7➜ §e/duels request <Spieler> §7- 1v1 Duel anfragen
+- §7➜ §e/duels accept §7- Annehmen
+- §7➜ §e/duels decline §7- Ablehnen
+- §7Im Duel verlierst du §c§lkeine §7Helden-Herzen!
+- '§7Countdown vor Start: §e{duel-countdown}s'
+- '§7Duel-Spawn: §e{duel-spawn}'
+- ''
+- '§e§lTeam-Duel-System:'
+- §7Jeder Spieler kann ein Team-Duel anfragen:
+- §7➜ §e/duels team fight <Sp1,Sp2> <Sp3,Sp4> §7- Anfrage an alle senden
+- §7➜ §e/duels team request accept §7- Team-Duel annehmen
+- §7➜ §e/duels team request decline §7- Team-Duel ablehnen
+- §7Sobald §c§lALLE §7akzeptiert haben, startet der Countdown!
+- §7Friendly-Fire im Team ist §c§lgesperrt§7.
+- §7Kein Herz-Verlust im Team-Duel!
+- §7Ein Team verliert wenn alle Mitglieder eliminiert sind.
+- §7Admins: §e/duels force <Sp1,Sp2> <Sp3,Sp4> §7- Force NvN Duel (sofort)
+- ''
+- '§e§lBefehle:'
+- §7➜ §e/leben §7- Deine Herzen anzeigen
+- §7➜ §e/helden §7- Alle Spieler anzeigen
+- §7➜ §e/duels status §7- Dein Duel-Status
+- §7➜ §e/stats §7- Deine Statistiken (Kills, Tode, Duels)
+- §7➜ §e/stats <Spieler> §7- Stats eines anderen Spielers
+- §7➜ §e/stats <Spieler> kills§7/§etode§7/§eduels §7- Details
+- §7➜ §e/regeln §7- Serverregeln
+- §7➜ §e/combat status §7- Dein Combat-Status
+- §8§m================================
+
+
+# ──────────────────────────────────────────
+# REGELN (/regeln)
+# ──────────────────────────────────────────
+regeln:
+- §8§m================================
+- §c§lSERVERREGELN
+- §8§m================================
+- §e1. §7Kein Cheating / Hacking
+- §e2. §7Kein Combat-Logging
+- §e3. §7Fairplay - keine Exploits
+- §e4. §7Respektvoller Umgang
+- §e5. §7Item-Limits im Combat einhalten
+- '§e6. §7NICHT Mitgehangen, Mit gefangen: Wenn ein Spieler, der einem Clan angehört,
+  etwas nicht Regelkonformes tut, darf der betroffene Spieler nicht den ganzen Clan
+  bestrafen. (Gilt auch für Linked-Heart Partner!)'
+- §e7. §7Nicht lügen!
+- '§e8. §7Kein Bug-Abusing (kein Stuff duplizieren, etc.) - Ausnahme: TNT Duper'
+- §e9. §7Wenn ihr illegale Aktivitäten bemerkt (z.B. Hacken) → REPORTEN!
+- '§e10. §7Wenn ihr illegale Items findet (Bedrock, Light Blocks, Debug Stick, Barriers,
+  etc.) → löscht diese oder gebt sie einem Admin!'
+- '§e11. §7Seed Cracker oder das Nutzen von Seeds um Strukturen zu finden (z.B. MineyMap,
+  SeedMap) ist verboten!'
+- §8§m================================
+- §7Viel Erfolg bei Minecraft Helden!
+- §8§m================================

@@ -1,0 +1,32 @@
+plugins {
+    id 'java'
+    id 'com.github.johnrengelman.shadow' version '8.1.1'
+}
+
+group = 'de.minecrafthelden'
+version = '3.10'
+
+java {
+    toolchain {
+        languageVersion = JavaLanguageVersion.of(21)
+    }
+}
+
+repositories {
+    mavenCentral()
+    maven { url = 'https://repo.papermc.io/repository/maven-public/' }
+}
+
+dependencies {
+    compileOnly 'io.papermc.paper:paper-api:1.21.1-R0.1-SNAPSHOT'
+}
+
+tasks {
+    shadowJar {
+        archiveFileName = 'MinecraftHelden.jar'
+        archiveClassifier = ''
+    }
+    build { dependsOn shadowJar }
+    compileJava { options.encoding = 'UTF-8' }
+    processResources { filteringCharset = 'UTF-8' }
+}

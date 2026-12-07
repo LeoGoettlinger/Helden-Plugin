@@ -1,0 +1,65 @@
+name: MinecraftHelden
+version: 3.10
+main: de.minecrafthelden.plugin.MinecraftHeldenPlugin
+api-version: 1.21
+description: Minecraft Helden – Das Diamant-Herzen Plugin
+authors: [SampleCraft]
+
+commands:
+  leben:
+    description: Zeige deine verbleibenden Helden-Leben
+    usage: /leben
+    aliases: [herzen, lives]
+  helden:
+    description: Alle Spieler und ihre Leben anzeigen
+    usage: /helden
+  mh:
+    description: Admin-Hauptbefehl
+    usage: /mh <start|stop|reset|setleben|create|add|commandlock|itemlimit|duellimit|info>
+    aliases: [minecrafthelden]
+    permission: minecrafthelden.admin
+  linkedheart:
+    description: Linked Heart System verwalten
+    usage: /linkedheart <aktiv|modus|random|set|remove|list>
+    aliases: [lh]
+    permission: minecrafthelden.admin
+  countdown:
+    description: Countdown starten/stoppen
+    usage: /countdown <start|stop|status>
+    aliases: [cd]
+    permission: minecrafthelden.admin
+  nametag:
+    description: Nametags ein-/ausschalten
+    usage: /nametag <on|off|ausnahme>
+    aliases: [nt]
+    permission: minecrafthelden.admin
+  duels:
+    description: Duell-System
+    usage: /duels <request|accept|decline|status|force|team|aktiv|set|setspawn|farbe>
+    aliases: [duel, d]
+  readme:
+    description: Zeigt wie das Plugin funktioniert
+    usage: /readme
+    aliases: [hilfe, help]
+  regeln:
+    description: Zeigt die Serverregeln
+    usage: /regeln
+    aliases: [rules]
+  combat:
+    description: Combat-Status verwalten
+    usage: /combat <set|remove|setdauer|status> [Spieler] [Sekunden]
+    aliases: [cb]
+  stats:
+    description: Spieler-Statistiken anzeigen
+    usage: /stats [Spieler] [kills|tode|duels]
+
+permissions:
+  minecrafthelden.admin:
+    description: Zugriff auf alle Admin-Befehle
+    default: op
+  minecrafthelden.bypass:
+    description: Stirbt nie durch Herzen-Verlust, alle Commands immer erlaubt
+    default: false
+  minecrafthelden.nametag.always:
+    description: Nametag ist immer sichtbar (auch wenn global aus)
+    default: false
