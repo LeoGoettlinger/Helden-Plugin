@@ -4,6 +4,11 @@ on:
   push:
   pull_request:
   workflow_dispatch:
+    inputs:
+      release_tag:
+        description: Existing release tag to attach the build JARs to (leave blank for CI only)
+        required: false
+        type: string
 
 permissions:
   contents: read
@@ -77,7 +82,7 @@ jobs:
 
   publish-release:
     name: Publish release assets
-    if: startsWith(github.ref, 'refs/tags/v')
+    if: startsWith(github.ref, 'refs/tags/v') || (github.event_name == 'workflow_dispatch' && github.event.inputs.release_tag != '')
     needs: build
     runs-on: ubuntu-latest
     permissions:
@@ -99,8 +104,9 @@ jobs:
       - name: Attach Paper JARs to the GitHub release
         env:
           GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ github.event.inputs.release_tag || github.ref_name }}
         run: |
           mkdir -p dist
           cp release/paper-26.2/MinecraftHelden.jar dist/MinecraftHelden-paper-26.2.jar
           cp release/paper-26.3/MinecraftHelden.jar dist/MinecraftHelden-paper-26.3.jar
-          gh release upload "$GITHUB_REF_NAME" dist/*.jar
+          gh release upload "$RELEASE_TAG" dist/*.jar --repo "$GITHUB_REPOSITORY"
