@@ -23,8 +23,10 @@ repositories {
 }
 
 dependencies {
-    compileOnly "io.papermc.paper:paper-api:${paperVersion}-R0.1-SNAPSHOT"
-    testImplementation "io.papermc.paper:paper-api:${paperVersion}-R0.1-SNAPSHOT"
+    // Paper 26.x publishes builds as <MinecraftVersion>.build.<buildNumber>-<channel>.
+    def paperApiVersion = "${paperVersion}.build.+"
+    compileOnly "io.papermc.paper:paper-api:${paperApiVersion}"
+    testImplementation "io.papermc.paper:paper-api:${paperApiVersion}"
     testImplementation 'org.junit.jupiter:junit-jupiter:5.11.4'
 }
 
