@@ -74,3 +74,33 @@ jobs:
           name: MinecraftHelden-paper-${{ matrix.paper }}
           path: build/libs/MinecraftHelden.jar
           if-no-files-found: error
+
+  publish-release:
+    name: Publish release assets
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      actions: read
+      contents: write
+    steps:
+      - name: Download Paper 26.2 build
+        uses: actions/download-artifact@v8
+        with:
+          name: MinecraftHelden-paper-26.2
+          path: release/paper-26.2
+
+      - name: Download Paper 26.3 build
+        uses: actions/download-artifact@v8
+        with:
+          name: MinecraftHelden-paper-26.3
+          path: release/paper-26.3
+
+      - name: Attach Paper JARs to the GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p dist
+          cp release/paper-26.2/MinecraftHelden.jar dist/MinecraftHelden-paper-26.2.jar
+          cp release/paper-26.3/MinecraftHelden.jar dist/MinecraftHelden-paper-26.3.jar
+          gh release upload "$GITHUB_REF_NAME" dist/*.jar
