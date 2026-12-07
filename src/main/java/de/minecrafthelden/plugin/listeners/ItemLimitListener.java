@@ -10,7 +10,7 @@ import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
 import org.bukkit.event.block.Action;
 import org.bukkit.event.entity.EntityPickupItemEvent;
-import org.bukkit.event.entity.PlayerResurrectEvent;
+import org.bukkit.event.entity.EntityResurrectEvent;
 import org.bukkit.event.entity.ProjectileLaunchEvent;
 import org.bukkit.event.inventory.InventoryClickEvent;
 import org.bukkit.event.inventory.InventoryDragEvent;
@@ -80,26 +80,27 @@ public class ItemLimitListener implements Listener {
 
     // Totems werden nicht über PlayerItemConsumeEvent verwendet.
     @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
-    public void onResurrectCheck(PlayerResurrectEvent event) {
-        String key = totemKey(event);
+    public void onResurrectCheck(EntityResurrectEvent event) {
+        if (!(event.getEntity() instanceof Player player)) return;
+        String key = totemKey(event, player);
         if (key != null && plugin.getItemLimitManager().istBegrenztesItem(key)
-                && !darfNutzen(event.getPlayer(), key)) {
+                && !darfNutzen(player, key)) {
             event.setCancelled(true);
         }
     }
 
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
-    public void onResurrect(PlayerResurrectEvent event) {
-        String key = totemKey(event);
+    public void onResurrect(EntityResurrectEvent event) {
+        if (!(event.getEntity() instanceof Player player)) return;
+        String key = totemKey(event, player);
         if (key != null && plugin.getItemLimitManager().istBegrenztesItem(key)) {
-            registriereNutzung(event.getPlayer(), key);
+            registriereNutzung(player, key);
         }
     }
 
-    private String totemKey(PlayerResurrectEvent event) {
+    private String totemKey(EntityResurrectEvent event, Player player) {
         EquipmentSlot hand = event.getHand();
         if (hand == null) return null;
-        Player player = event.getPlayer();
         ItemStack item = hand == EquipmentSlot.OFF_HAND
             ? player.getInventory().getItemInOffHand()
             : player.getInventory().getItemInMainHand();
