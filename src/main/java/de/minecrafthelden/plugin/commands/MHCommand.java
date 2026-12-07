@@ -30,7 +30,7 @@ public class MHCommand implements CommandExecutor, TabCompleter {
 
         if (args.length == 0) { hilfe(sender, pre); return true; }
 
-        switch (args[0].toLowerCase()) {
+        switch (args[0].toLowerCase(java.util.Locale.ROOT)) {
 
             case "reload" -> {
                 plugin.ladeConfigNeu();
@@ -82,6 +82,9 @@ public class MHCommand implements CommandExecutor, TabCompleter {
 
                 Player online = plugin.getSpielerManager().getOnlinePlayer(sd);
                 if (online != null) {
+                    if (anzahl > 0 && online.getGameMode() == org.bukkit.GameMode.SPECTATOR) {
+                        online.setGameMode(org.bukkit.GameMode.SURVIVAL);
+                    }
                     online.sendMessage(pre + "§7Deine Herzen wurden gesetzt: " + sd.getHerzAnzeige());
                     plugin.getActionBarManager().sofortAktualisieren(online);
                 }
@@ -142,7 +145,10 @@ public class MHCommand implements CommandExecutor, TabCompleter {
                     sender.sendMessage(pre + "§cEin Spieler kann nicht mit sich selbst verlinkt sein.");
                     return true;
                 }
-                plugin.getSpielerManager().setzePartner(args[1], args[2]);
+                if (!plugin.getSpielerManager().setzePartner(args[1], args[2])) {
+                    sender.sendMessage(pre + "§cEin Spieler kann nicht mit sich selbst verlinkt sein.");
+                    return true;
+                }
                 sender.sendMessage(pre + "§e" + args[1] + " §7& §e" + args[2] + " §7sind jetzt Linked-Heart-Partner! §c💔");
                 for (String n : new String[]{args[1], args[2]}) {
                     SpielerDaten sd = plugin.getSpielerManager().get(n);
@@ -163,8 +169,10 @@ public class MHCommand implements CommandExecutor, TabCompleter {
                 }
                 SpielerDaten sdB = plugin.getSpielerManager().get(args[1]);
                 if (sdB == null) { sender.sendMessage(pre + "§cSpieler §e" + args[1] + " §cnicht gefunden."); return true; }
-                if (sdB.hatPartner()) plugin.getSpielerManager().entfernePartner(args[1]);
-                plugin.getSpielerManager().setzePartner(args[1], args[2]);
+                if (!plugin.getSpielerManager().setzePartner(args[1], args[2])) {
+                    sender.sendMessage(pre + "§cEin Spieler kann nicht mit sich selbst verlinkt sein.");
+                    return true;
+                }
                 sender.sendMessage(pre + "§e" + args[1] + " §7& §e" + args[2] + " §7sind jetzt Linked-Heart-Partner!");
                 plugin.getActionBarManager().aktualisiereAlle();
             }
@@ -204,7 +212,7 @@ public class MHCommand implements CommandExecutor, TabCompleter {
             case "info" -> {
                 AusgeschiedenManager.Methode m = plugin.getAusgeschiedenManager().getMethode();
                 sender.sendMessage("§8§m-----------------------------");
-                sender.sendMessage("§cMinecraft Helden v3.11 §7– Status");
+                sender.sendMessage("§cMinecraft Helden v" + plugin.getDescription().getVersion() + " §7– Status");
                 sender.sendMessage("§7Spiel aktiv: " + (plugin.getConfig().getBoolean("spiel-aktiv") ? "§aJa" : "§cNein"));
                 sender.sendMessage("§7Start-Herzen: §e" + plugin.getConfig().getInt("start-herzen", 3));
                 sender.sendMessage("§7Gespeicherte Spieler: §e" + plugin.getSpielerManager().alle().size());

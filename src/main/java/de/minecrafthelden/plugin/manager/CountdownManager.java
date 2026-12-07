@@ -30,7 +30,7 @@ public class CountdownManager {
     public boolean starten() {
         if (laeuft) return false;
 
-        verbleibend = plugin.getConfig().getInt("countdown.dauer", 120);
+        verbleibend = Math.max(1, Math.min(3600, plugin.getConfig().getInt("countdown.dauer", 120)));
         gesamtDauer = verbleibend; // einmalig festhalten – nicht durch Config-Reload überschreibbar
         laeuft = true;
 
@@ -80,32 +80,39 @@ public class CountdownManager {
     }
 
     public boolean stoppen() {
-        if (!laeuft) return false;
-        if (countdownTask != null) countdownTask.cancel();
+        boolean warAktiv = laeuft;
+        if (countdownTask != null) {
+            countdownTask.cancel();
+            countdownTask = null;
+        }
         if (bossBar != null) {
             bossBar.removeAll();
             bossBar.setVisible(false);
+            bossBar = null;
         }
         laeuft = false;
-        Bukkit.broadcastMessage(plugin.getConfig()
-            .getString("prefix", "§8[§cHelden§8] §r")
-            + "§cCountdown abgebrochen.");
-        return true;
+        if (warAktiv) {
+            Bukkit.broadcastMessage(plugin.getConfig()
+                .getString("prefix", "§8[§cHelden§8] §r")
+                + "§cCountdown abgebrochen.");
+        }
+        return warAktiv;
     }
 
     private void beenden() {
         if (countdownTask != null) countdownTask.cancel();
         laeuft = false;
 
-        // Bossbar auf 0 setzen kurz anzeigen dann verstecken
-        if (bossBar != null) {
-            bossBar.setProgress(0);
-            bossBar.setTitle("§a§lLOS GEHT'S!");
+        // Das beendete Bossbar-Objekt festhalten: Ein neuer Countdown darf nicht
+        // durch den verzögerten Cleanup dieses Countdowns entfernt werden.
+        BossBar beendeteBar = bossBar;
+        if (beendeteBar != null) {
+            beendeteBar.setProgress(0);
+            beendeteBar.setTitle("§a§lLOS GEHT'S!");
             Bukkit.getScheduler().runTaskLater(plugin, () -> {
-                if (bossBar != null) {
-                    bossBar.removeAll();
-                    bossBar.setVisible(false);
-                }
+                beendeteBar.removeAll();
+                beendeteBar.setVisible(false);
+                if (bossBar == beendeteBar) bossBar = null;
             }, 60L);
         }
 
@@ -137,7 +144,7 @@ public class CountdownManager {
             return;
         }
 
-        int radius  = plugin.getConfig().getInt("randomtp.radius", 5000);
+        int radius  = Math.max(0, Math.min(30_000, plugin.getConfig().getInt("randomtp.radius", 5000)));
         int centerX = plugin.getConfig().getInt("randomtp.center-x", 0);
         int centerZ = plugin.getConfig().getInt("randomtp.center-z", 0);
 
@@ -168,7 +175,7 @@ public class CountdownManager {
      * - Nicht im Ozean
      */
     private Location findenSicherenSpot(World welt, int centerX, int centerZ, int radius) {
-        int maxVersuche = plugin.getConfig().getInt("randomtp.max-versuche", 50);
+        int maxVersuche = Math.max(1, Math.min(1000, plugin.getConfig().getInt("randomtp.max-versuche", 50)));
 
         for (int versuch = 0; versuch < maxVersuche; versuch++) {
             // Zufällige Position im Kreis
@@ -218,15 +225,7 @@ public class CountdownManager {
             }
         }
 
-        // Kein Absturz: mindestens 1 Block in allen 4 Richtungen solide oder nur 1 Block tief
-        // (verhindert dass jemand auf einem 1x1 Turm spawnt)
-        int luftUnten = 0;
-        for (int dy = 1; dy <= 4; dy++) {
-            if (welt.getBlockAt(x, y - dy, z).getType().isAir()) luftUnten++;
-            else break;
-        }
-        // Wenn unter dem Boden direkt Luft ist (Klippe/überhängender Block) → überspringen
-        // Kleiner Check: Boden selbst muss auf solidem Untergrund stehen
+        // Verhindere Spawn auf dünnem Überhang über Luft oder Wasser.
         Material unterBoden = welt.getBlockAt(x, y - 1, z).getType();
         if (!unterBoden.isSolid() && unterBoden != Material.WATER) return false;
 
@@ -276,6 +275,7 @@ public class CountdownManager {
     // ── Helfer ───────────────────────────────────────────────────────────────
 
     private String formatZeit(int sekunden) {
+        sekunden = Math.max(0, sekunden);
         int min = sekunden / 60;
         int sek = sekunden % 60;
         if (min > 0) {
@@ -285,7 +285,7 @@ public class CountdownManager {
     }
 
     private BarColor parseFarbe(String farbe) {
-        try { return BarColor.valueOf(farbe.toUpperCase()); }
+        try { return BarColor.valueOf(farbe.toUpperCase(java.util.Locale.ROOT)); }
         catch (IllegalArgumentException e) { return BarColor.RED; }
     }
 

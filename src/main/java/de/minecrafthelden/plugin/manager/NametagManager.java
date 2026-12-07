@@ -73,6 +73,17 @@ public class NametagManager {
         if (hidden  != null) hidden.removeEntry(player.getName());
     }
 
+    public void stop() {
+        if (Bukkit.getScoreboardManager() == null) return;
+        Scoreboard scoreboard = Bukkit.getScoreboardManager().getMainScoreboard();
+        for (String teamName : List.of(TEAM_HIDDEN, TEAM_VISIBLE)) {
+            Team team = scoreboard.getTeam(teamName);
+            if (team == null) continue;
+            for (String entry : List.copyOf(team.getEntries())) team.removeEntry(entry);
+            team.unregister();
+        }
+    }
+
     public boolean isAktiv() {
         return plugin.getConfig().getBoolean("nametags.aktiv", true);
     }

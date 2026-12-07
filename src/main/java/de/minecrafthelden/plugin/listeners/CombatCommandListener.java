@@ -33,7 +33,7 @@ public class CombatCommandListener implements Listener {
 
         // Welcher Command wird ausgeführt? (ohne /)
         String message = event.getMessage();
-        String command = message.substring(1).split(" ")[0].toLowerCase();
+        String command = message.substring(1).split(" ")[0].toLowerCase(java.util.Locale.ROOT);
 
         // Whitelist prüfen
         List<String> erlaubt = plugin.getConfig().getStringList("combat.erlaubte-commands");

@@ -21,6 +21,8 @@ public class AusgeschiedenManager {
 
     public enum Methode { KICK, SPECTATOR, TEMPBAN, PERMABAN }
 
+    private static final long DEFAULT_BAN_DURATION_MS = 7L * 24 * 60 * 60 * 1000;
+
     private final MinecraftHeldenPlugin plugin;
     private BukkitTask bannCheckTask;
 
@@ -41,6 +43,7 @@ public class AusgeschiedenManager {
 
         sd.setAusgeschieden(true);
         sd.setHerzen(0);
+        sd.setBannBis(0L);
 
         Methode methode = getMethode();
         switch (methode) {
@@ -60,15 +63,18 @@ public class AusgeschiedenManager {
     public void handleAusscheidenOffline(SpielerDaten sd) {
         sd.setAusgeschieden(true);
         sd.setHerzen(0);
+        sd.setBannBis(0L);
 
         Methode methode = getMethode();
         if (methode == Methode.TEMPBAN) {
-            long dauer = parseDauer(cfg().getString("tempban.dauer", "7d"));
-            sd.setBannBis(System.currentTimeMillis() + dauer);
+            sd.setBannBis(bannEnde(cfg().getString("tempban.dauer", "7d")));
         } else if (methode == Methode.PERMABAN) {
             sd.setBannBis(-1L);
+        } else if (methode == Methode.SPECTATOR
+                && cfg().getBoolean("spectator.zeitlimit-aktiv", false)) {
+            sd.setBannBis(bannEnde(cfg().getString("spectator.dauer", "7d")));
         }
-        // KICK / SPECTATOR: wird beim nächsten Join durch PlayerJoinListener behandelt
+        // KICK / SPECTATOR ohne Zeitlimit: wird beim nächsten Join behandelt.
 
         plugin.getSpielerManager().speichern();
     }
@@ -95,14 +101,14 @@ public class AusgeschiedenManager {
         // Zeitlimit?
         boolean zeitlimitAktiv = cfg().getBoolean("spectator.zeitlimit-aktiv", false);
         if (zeitlimitAktiv) {
-            long dauer = parseDauer(cfg().getString("spectator.dauer", "7d"));
-            sd.setBannBis(System.currentTimeMillis() + dauer);
+            sd.setBannBis(bannEnde(cfg().getString("spectator.dauer", "7d")));
+        } else {
+            sd.setBannBis(0L);
         }
     }
 
     private void tempban(Player player, SpielerDaten sd) {
-        long dauer = parseDauer(cfg().getString("tempban.dauer", "7d"));
-        sd.setBannBis(System.currentTimeMillis() + dauer);
+        sd.setBannBis(bannEnde(cfg().getString("tempban.dauer", "7d")));
 
         String restZeit = sd.getBannRestZeit();
         String msg = farbe(cfg().getString("tempban.kick-nachricht",
@@ -194,16 +200,14 @@ public class AusgeschiedenManager {
         sd.setAusgeschieden(false);
         sd.setAufLinkedHeart(false);
 
+        int startHerzen = Math.max(0, plugin.getConfig().getInt("start-herzen", 3));
+        sd.setMaxHerzen(startHerzen);
         if (comebackAktiv) {
-            int startHerzen = plugin.getConfig().getInt("start-herzen", 3);
-            int herzen = Math.min(comebackHerzen, startHerzen);
+            int herzen = Math.max(0, Math.min(comebackHerzen, startHerzen));
             sd.setHerzen(herzen);
-            sd.setMaxHerzen(startHerzen);
         } else {
             // Voll zurücksetzen
-            int start = plugin.getConfig().getInt("start-herzen", 3);
-            sd.setHerzen(start);
-            sd.setMaxHerzen(start);
+            sd.setHerzen(startHerzen);
         }
 
         plugin.getSpielerManager().speichern();
@@ -239,14 +243,12 @@ public class AusgeschiedenManager {
 
         boolean comebackAktiv = cfg().getBoolean("comeback.aktiv", true);
         int comebackHerzen    = cfg().getInt("comeback.herzen", 1);
-        int startHerzen       = plugin.getConfig().getInt("start-herzen", 3);
+        int startHerzen       = Math.max(0, plugin.getConfig().getInt("start-herzen", 3));
 
-        if (comebackAktiv) {
-            sd.setHerzen(Math.min(comebackHerzen, startHerzen));
-        } else {
-            sd.setHerzen(startHerzen);
-        }
         sd.setMaxHerzen(startHerzen);
+        sd.setHerzen(comebackAktiv
+            ? Math.max(0, Math.min(comebackHerzen, startHerzen))
+            : startHerzen);
 
         plugin.getSpielerManager().speichern();
 
@@ -302,26 +304,48 @@ public class AusgeschiedenManager {
     }
 
     public Methode getMethode() {
-        String raw = cfg().getString("methode", "KICK").toUpperCase();
-        try { return Methode.valueOf(raw); }
+        String raw = cfg().getString("methode", "KICK");
+        if (raw == null) return Methode.KICK;
+        try { return Methode.valueOf(raw.trim().toUpperCase(java.util.Locale.ROOT)); }
         catch (IllegalArgumentException e) { return Methode.KICK; }
     }
 
     /**
      * Parst Zeitangaben wie "7d", "12h", "30m", "45s" → Millisekunden.
-     * Kombinationen wie "1d12h" werden NICHT unterstützt – nur einzelne Werte.
+     * Kombinationen wie "1d12h" werden nicht unterstützt.
      */
     public static long parseDauer(String input) {
-        if (input == null || input.isBlank()) return 7L * 24 * 60 * 60 * 1000;
-        input = input.trim().toLowerCase();
+        if (input == null || input.isBlank()) return DEFAULT_BAN_DURATION_MS;
+
+        String value = input.trim().toLowerCase(java.util.Locale.ROOT);
+        long multiplier = 1000L;
+        char suffix = value.charAt(value.length() - 1);
+        if (suffix < '0' || suffix > '9') {
+            value = value.substring(0, value.length() - 1).trim();
+            multiplier = switch (suffix) {
+                case 's' -> 1000L;
+                case 'm' -> 60_000L;
+                case 'h' -> 3_600_000L;
+                case 'd' -> 86_400_000L;
+                default -> 0L;
+            };
+        }
+
+        if (multiplier == 0L || value.isEmpty()) return DEFAULT_BAN_DURATION_MS;
         try {
-            if (input.endsWith("d")) return Long.parseLong(input.replace("d","")) * 86400_000L;
-            if (input.endsWith("h")) return Long.parseLong(input.replace("h","")) * 3600_000L;
-            if (input.endsWith("m")) return Long.parseLong(input.replace("m","")) * 60_000L;
-            if (input.endsWith("s")) return Long.parseLong(input.replace("s","")) * 1000L;
-            return Long.parseLong(input) * 1000L;
-        } catch (NumberFormatException e) {
-            return 7L * 24 * 60 * 60 * 1000; // Fallback: 7 Tage
+            long amount = Long.parseLong(value);
+            if (amount <= 0L) return DEFAULT_BAN_DURATION_MS;
+            return Math.multiplyExact(amount, multiplier);
+        } catch (NumberFormatException | ArithmeticException e) {
+            return DEFAULT_BAN_DURATION_MS;
+        }
+    }
+
+    private static long bannEnde(String dauer) {
+        try {
+            return Math.addExact(System.currentTimeMillis(), parseDauer(dauer));
+        } catch (ArithmeticException e) {
+            return Long.MAX_VALUE;
         }
     }
 

@@ -47,14 +47,14 @@ public class CombatCommand implements CommandExecutor, TabCompleter {
             return true;
         }
 
-        switch (args[0].toLowerCase()) {
+        switch (args[0].toLowerCase(java.util.Locale.ROOT)) {
 
             // ── status ───────────────────────────────────────────────────────────
             case "status" -> {
                 if (args.length >= 2) {
                     // anderer Spieler → nur Admin
                     if (!isAdmin) { sender.sendMessage(pre + "§cKeine Berechtigung."); return true; }
-                    Player ziel = Bukkit.getPlayer(args[1]);
+                    Player ziel = Bukkit.getPlayerExact(args[1]);
                     if (ziel == null) { sender.sendMessage(pre + "§eSpieler §c" + args[1] + " §cnicht online."); return true; }
                     zeigeStatus(sender, ziel, pre);
                 } else {
@@ -69,7 +69,7 @@ public class CombatCommand implements CommandExecutor, TabCompleter {
                 if (!isAdmin) { sender.sendMessage(pre + "§cKeine Berechtigung."); return true; }
                 if (args.length < 2) { sender.sendMessage(pre + "§cNutzung: §e/combat set <Spieler> [Sekunden]"); return true; }
 
-                Player ziel = Bukkit.getPlayer(args[1]);
+                Player ziel = Bukkit.getPlayerExact(args[1]);
                 if (ziel == null) { sender.sendMessage(pre + "§eSpieler §c" + args[1] + " §cnicht online."); return true; }
 
                 int sekunden;
@@ -95,7 +95,7 @@ public class CombatCommand implements CommandExecutor, TabCompleter {
                 if (!isAdmin) { sender.sendMessage(pre + "§cKeine Berechtigung."); return true; }
                 if (args.length < 2) { sender.sendMessage(pre + "§cNutzung: §e/combat remove <Spieler>"); return true; }
 
-                Player ziel = Bukkit.getPlayer(args[1]);
+                Player ziel = Bukkit.getPlayerExact(args[1]);
                 if (ziel == null) { sender.sendMessage(pre + "§eSpieler §c" + args[1] + " §cnicht online."); return true; }
 
                 if (!plugin.getCombatManager().isImCombat(ziel)) {
@@ -113,7 +113,7 @@ public class CombatCommand implements CommandExecutor, TabCompleter {
                 if (!isAdmin) { sender.sendMessage(pre + "§cKeine Berechtigung."); return true; }
                 if (args.length < 3) { sender.sendMessage(pre + "§cNutzung: §e/combat setdauer <Spieler> <Sekunden>"); return true; }
 
-                Player ziel = Bukkit.getPlayer(args[1]);
+                Player ziel = Bukkit.getPlayerExact(args[1]);
                 if (ziel == null) { sender.sendMessage(pre + "§eSpieler §c" + args[1] + " §cnicht online."); return true; }
 
                 int sekunden;
@@ -171,22 +171,22 @@ public class CombatCommand implements CommandExecutor, TabCompleter {
         if (args.length == 1) {
             List<String> subs = new ArrayList<>(List.of("status"));
             if (admin) subs.addAll(List.of("set", "remove", "setdauer"));
-            subs.forEach(s -> { if (s.startsWith(args[0].toLowerCase())) result.add(s); });
+            subs.forEach(s -> { if (s.startsWith(args[0].toLowerCase(java.util.Locale.ROOT))) result.add(s); });
             return result;
         }
 
         if (args.length == 2) {
-            switch (args[0].toLowerCase()) {
+            switch (args[0].toLowerCase(java.util.Locale.ROOT)) {
                 case "set", "remove", "setdauer", "status" ->
                     Bukkit.getOnlinePlayers().forEach(p -> {
-                        if (p.getName().toLowerCase().startsWith(args[1].toLowerCase()))
+                        if (p.getName().toLowerCase(java.util.Locale.ROOT).startsWith(args[1].toLowerCase(java.util.Locale.ROOT)))
                             result.add(p.getName());
                     });
             }
         }
 
         if (args.length == 3 && admin) {
-            switch (args[0].toLowerCase()) {
+            switch (args[0].toLowerCase(java.util.Locale.ROOT)) {
                 case "set", "setdauer" ->
                     List.of("5", "10", "15", "30", "60", "120").forEach(s -> {
                         if (s.startsWith(args[2])) result.add(s);

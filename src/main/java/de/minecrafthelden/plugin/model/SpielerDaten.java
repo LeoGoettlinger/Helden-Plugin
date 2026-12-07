@@ -15,7 +15,7 @@ public class SpielerDaten {
     private String linkedHeartPartner;
     private int duelAnzahl;
 
-    /** Unix-Timestamp (ms) wann der Bann abläuft. -1 = kein Bann / Perma */
+    /** Unix-Timestamp (ms), wann der Bann abläuft. -1 = permanenter Bann, 0 = kein Bann. */
     private long bannBis = 0L;
 
     // ── Stats ────────────────────────────────────────────────────────────────
@@ -27,12 +27,12 @@ public class SpielerDaten {
     public SpielerDaten(String name, int startHerzen, int duelAnzahl) {
         this.uuid               = null;
         this.name               = name;
-        this.herzen             = startHerzen;
-        this.maxHerzen          = startHerzen;
+        this.herzen             = Math.max(0, startHerzen);
+        this.maxHerzen          = Math.max(0, startHerzen);
         this.aufLinkedHeart     = false;
         this.ausgeschieden      = false;
         this.linkedHeartPartner = "";
-        this.duelAnzahl         = duelAnzahl;
+        this.duelAnzahl         = Math.max(0, duelAnzahl);
         this.bannBis            = 0L;
     }
 
@@ -119,7 +119,10 @@ public class SpielerDaten {
     public int    getHerzen()                     { return herzen; }
     public void   setHerzen(int h)                { this.herzen = Math.max(0, Math.min(maxHerzen, h)); }
     public int    getMaxHerzen()                  { return maxHerzen; }
-    public void   setMaxHerzen(int m)             { this.maxHerzen = m; }
+    public void   setMaxHerzen(int m)             {
+        this.maxHerzen = Math.max(0, m);
+        this.herzen = Math.min(this.herzen, this.maxHerzen);
+    }
     public boolean isAufLinkedHeart()             { return aufLinkedHeart; }
     public void   setAufLinkedHeart(boolean b)    { this.aufLinkedHeart = b; }
     public boolean isAusgeschieden()              { return ausgeschieden; }

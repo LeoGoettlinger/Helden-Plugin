@@ -31,7 +31,7 @@ public class NametagCommand implements CommandExecutor, TabCompleter {
             return true;
         }
 
-        switch (args[0].toLowerCase()) {
+        switch (args[0].toLowerCase(java.util.Locale.ROOT)) {
             case "on", "an" -> {
                 plugin.getNametagManager().setAktiv(true);
                 sender.sendMessage(pre + "§7Nametags: §aAN");

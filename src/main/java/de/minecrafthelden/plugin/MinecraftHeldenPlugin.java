@@ -9,6 +9,7 @@ import org.bukkit.plugin.java.JavaPlugin;
 import org.bukkit.scheduler.BukkitRunnable;
 
 import java.io.File;
+import java.io.IOException;
 import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
@@ -71,8 +72,8 @@ public class MinecraftHeldenPlugin extends JavaPlugin {
         starteConfigWatcher();
 
         getLogger().info("╔══════════════════════════════╗");
-        getLogger().info("║  MinecraftHelden v3.11        ║");
-        getLogger().info("║  by SampleCraft               ║");
+        getLogger().info("║  MinecraftHelden v" + getDescription().getVersion());
+        getLogger().info("║  by " + String.join(", ", getDescription().getAuthors()));
         getLogger().info("╚══════════════════════════════╝");
 
         this.spielerManager      = new SpielerManager(this);
@@ -132,8 +133,13 @@ public class MinecraftHeldenPlugin extends JavaPlugin {
             return;
         }
 
-        YamlConfiguration defaultCfg = YamlConfiguration.loadConfiguration(
-            new InputStreamReader(defaultStream, StandardCharsets.UTF_8));
+        YamlConfiguration defaultCfg;
+        try (InputStreamReader reader = new InputStreamReader(defaultStream, StandardCharsets.UTF_8)) {
+            defaultCfg = YamlConfiguration.loadConfiguration(reader);
+        } catch (IOException e) {
+            getLogger().severe("[Config-Migration] Default-config.yml konnte nicht gelesen werden: " + e.getMessage());
+            return;
+        }
 
         if (configNeu) {
             getLogger().info("[Config-Migration] Neue config.yml erstellt.");
@@ -178,9 +184,12 @@ public class MinecraftHeldenPlugin extends JavaPlugin {
     @Override
     public void onDisable() {
         if (countdownManager     != null) countdownManager.stoppen();
+        if (teamDuelManager     != null) teamDuelManager.stop();
+        if (duelManager         != null) duelManager.stop();
         if (combatManager        != null) combatManager.stop();
         if (actionBarManager     != null) actionBarManager.stop();
         if (ausgeschiedenManager != null) ausgeschiedenManager.stop();
+        if (nametagManager      != null) nametagManager.stop();
         if (spielerManager       != null) { spielerManager.stopWatcher(); spielerManager.speichern(); }
         getLogger().info("Plugin gestoppt.");
     }

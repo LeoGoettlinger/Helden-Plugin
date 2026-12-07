@@ -26,14 +26,14 @@ public class DuelsCommand implements CommandExecutor, TabCompleter {
 
         if (args.length == 0) { hilfe(sender, pre); return true; }
 
-        switch (args[0].toLowerCase()) {
+        switch (args[0].toLowerCase(java.util.Locale.ROOT)) {
 
             // ── 1v1 Befehle ──────────────────────────────────────────────────
 
             case "request", "req", "herausfordern" -> {
                 if (!(sender instanceof Player player)) { sender.sendMessage("Nur für Spieler."); return true; }
                 if (args.length < 2) { sender.sendMessage(pre + "§cNutzung: §e/duels request <Spieler>"); return true; }
-                Player ziel = Bukkit.getPlayer(args[1]);
+                Player ziel = Bukkit.getPlayerExact(args[1]);
                 if (ziel == null) { sender.sendMessage(pre + "§eSpieler §c" + args[1] + " §cnicht online."); return true; }
                 plugin.getDuelManager().sendeRequest(player, ziel);
             }
@@ -54,8 +54,8 @@ public class DuelsCommand implements CommandExecutor, TabCompleter {
                 sender.sendMessage("§8§m-----------------------------");
                 sender.sendMessage(pre + "§7Deine Duelle:");
                 if (sd != null) sender.sendMessage("  §7Verbleibend: §e" + sd.getDuelAnzahl());
-                boolean imDuel = plugin.getDuelManager().isImDuel(player);
                 boolean imTeam = plugin.getTeamDuelManager().isImTeamDuel(player);
+                boolean imDuel = plugin.getDuelManager().isImDuel(player) && !imTeam;
                 sender.sendMessage("  §7Im 1v1-Duel:   " + (imDuel ? "§aJa" : "§cNein"));
                 sender.sendMessage("  §7Im Team-Duel:  " + (imTeam ? "§aJa" : "§cNein"));
                 boolean hat1v1  = plugin.getDuelManager().hatOffenenRequest(player);
@@ -74,7 +74,7 @@ public class DuelsCommand implements CommandExecutor, TabCompleter {
             case "team" -> {
                 if (args.length < 2) { hilfeTeam(sender, pre); return true; }
 
-                switch (args[1].toLowerCase()) {
+                switch (args[1].toLowerCase(java.util.Locale.ROOT)) {
 
                     // /duels team fight <Sp1,Sp2,...> <Sp3,Sp4,...>
                     case "fight", "challenge", "vs" -> {
@@ -101,7 +101,7 @@ public class DuelsCommand implements CommandExecutor, TabCompleter {
                             sender.sendMessage(pre + "§e/duels team request decline §7– Ablehnen");
                             return true;
                         }
-                        switch (args[2].toLowerCase()) {
+                        switch (args[2].toLowerCase(java.util.Locale.ROOT)) {
                             case "accept", "annehmen" -> plugin.getTeamDuelManager().accept(player);
                             case "decline", "ablehnen" -> plugin.getTeamDuelManager().decline(player);
                             default -> {
@@ -187,8 +187,8 @@ public class DuelsCommand implements CommandExecutor, TabCompleter {
             case "farbe" -> {
                 if (!sender.hasPermission("minecrafthelden.admin")) { sender.sendMessage(pre + "§cKeine Berechtigung."); return true; }
                 if (args.length < 3) { sender.sendMessage(pre + "§cNutzung: §e/duels farbe <combat|duel> <Farbe>"); return true; }
-                String typ   = args[1].toLowerCase();
-                String farbe = args[2].toUpperCase();
+                String typ   = args[1].toLowerCase(java.util.Locale.ROOT);
+                String farbe = args[2].toUpperCase(java.util.Locale.ROOT);
                 List<String> gueltig = List.of("PINK","BLUE","RED","GREEN","YELLOW","PURPLE","WHITE");
                 if (!gueltig.contains(farbe)) {
                     sender.sendMessage(pre + "§cGültige Farben: " + String.join(", ", gueltig)); return true;
@@ -221,7 +221,7 @@ public class DuelsCommand implements CommandExecutor, TabCompleter {
         for (String name : input.split(",")) {
             name = name.trim();
             if (name.isEmpty()) continue;
-            Player p = Bukkit.getPlayer(name);
+            Player p = Bukkit.getPlayerExact(name);
             if (p == null) { sender.sendMessage(pre + "§e" + name + " §cist nicht online."); return null; }
             liste.add(p);
         }
@@ -249,47 +249,47 @@ public class DuelsCommand implements CommandExecutor, TabCompleter {
         if (args.length == 1) {
             List<String> sub = new ArrayList<>(List.of("request", "accept", "decline", "status", "team"));
             if (admin) sub.addAll(List.of("force", "aktiv", "set", "setspawn", "farbe"));
-            for (String s : sub) if (s.startsWith(args[0].toLowerCase())) result.add(s);
+            for (String s : sub) if (s.startsWith(args[0].toLowerCase(java.util.Locale.ROOT))) result.add(s);
             return result;
         }
 
         if (args.length == 2) {
-            switch (args[0].toLowerCase()) {
+            switch (args[0].toLowerCase(java.util.Locale.ROOT)) {
                 case "request" -> Bukkit.getOnlinePlayers().forEach(p -> {
                     if (!p.getName().equals(sender.getName())
-                        && p.getName().toLowerCase().startsWith(args[1].toLowerCase()))
+                        && p.getName().toLowerCase(java.util.Locale.ROOT).startsWith(args[1].toLowerCase(java.util.Locale.ROOT)))
                         result.add(p.getName());
                 });
                 case "force" -> Bukkit.getOnlinePlayers().forEach(p -> {
-                    if (p.getName().toLowerCase().startsWith(args[1].toLowerCase())) result.add(p.getName());
+                    if (p.getName().toLowerCase(java.util.Locale.ROOT).startsWith(args[1].toLowerCase(java.util.Locale.ROOT))) result.add(p.getName());
                 });
                 case "team" -> List.of("fight", "request")
-                    .forEach(s -> { if (s.startsWith(args[1].toLowerCase())) result.add(s); });
-                case "aktiv" -> List.of("an","aus").forEach(s -> { if (s.startsWith(args[1].toLowerCase())) result.add(s); });
+                    .forEach(s -> { if (s.startsWith(args[1].toLowerCase(java.util.Locale.ROOT))) result.add(s); });
+                case "aktiv" -> List.of("an","aus").forEach(s -> { if (s.startsWith(args[1].toLowerCase(java.util.Locale.ROOT))) result.add(s); });
                 case "set" -> plugin.getSpielerManager().alle().forEach(sd -> {
-                    if (sd.getName().toLowerCase().startsWith(args[1].toLowerCase())) result.add(sd.getName());
+                    if (sd.getName().toLowerCase(java.util.Locale.ROOT).startsWith(args[1].toLowerCase(java.util.Locale.ROOT))) result.add(sd.getName());
                 });
-                case "farbe" -> List.of("combat","duel").forEach(s -> { if (s.startsWith(args[1].toLowerCase())) result.add(s); });
+                case "farbe" -> List.of("combat","duel").forEach(s -> { if (s.startsWith(args[1].toLowerCase(java.util.Locale.ROOT))) result.add(s); });
             }
         }
 
         if (args.length == 3) {
-            switch (args[0].toLowerCase()) {
+            switch (args[0].toLowerCase(java.util.Locale.ROOT)) {
                 case "force" -> Bukkit.getOnlinePlayers().forEach(p -> {
-                    if (p.getName().toLowerCase().startsWith(args[2].toLowerCase())) result.add(p.getName());
+                    if (p.getName().toLowerCase(java.util.Locale.ROOT).startsWith(args[2].toLowerCase(java.util.Locale.ROOT))) result.add(p.getName());
                 });
                 case "farbe" -> List.of("PINK","BLUE","RED","GREEN","YELLOW","PURPLE","WHITE")
-                    .forEach(f -> { if (f.toLowerCase().startsWith(args[2].toLowerCase())) result.add(f); });
+                    .forEach(f -> { if (f.toLowerCase(java.util.Locale.ROOT).startsWith(args[2].toLowerCase(java.util.Locale.ROOT))) result.add(f); });
                 case "set" -> List.of("0","1","2","3","4","5")
                     .forEach(n -> { if (n.startsWith(args[2])) result.add(n); });
                 case "team" -> {
                     if (args[1].equalsIgnoreCase("fight")) {
                         Bukkit.getOnlinePlayers().forEach(p -> {
-                            if (p.getName().toLowerCase().startsWith(args[2].toLowerCase())) result.add(p.getName());
+                            if (p.getName().toLowerCase(java.util.Locale.ROOT).startsWith(args[2].toLowerCase(java.util.Locale.ROOT))) result.add(p.getName());
                         });
                     } else if (args[1].equalsIgnoreCase("request") || args[1].equalsIgnoreCase("req")) {
                         List.of("accept", "decline").forEach(s -> {
-                            if (s.startsWith(args[2].toLowerCase())) result.add(s);
+                            if (s.startsWith(args[2].toLowerCase(java.util.Locale.ROOT))) result.add(s);
                         });
                     }
                 }
@@ -299,7 +299,7 @@ public class DuelsCommand implements CommandExecutor, TabCompleter {
         if (args.length == 4 && args[0].equalsIgnoreCase("team")
                 && args[1].equalsIgnoreCase("fight")) {
             Bukkit.getOnlinePlayers().forEach(p -> {
-                if (p.getName().toLowerCase().startsWith(args[3].toLowerCase())) result.add(p.getName());
+                if (p.getName().toLowerCase(java.util.Locale.ROOT).startsWith(args[3].toLowerCase(java.util.Locale.ROOT))) result.add(p.getName());
             });
         }
 
