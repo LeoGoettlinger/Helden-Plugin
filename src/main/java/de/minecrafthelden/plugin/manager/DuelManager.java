@@ -20,9 +20,41 @@ public class DuelManager {
 
     private final Map<UUID, DuelRequest> offeneRequests = new HashMap<>();
     private final Map<UUID, AktivesDuel> aktiveDuels    = new HashMap<>();
+    private final Map<UUID, DuelCountdown> countdowns   = new HashMap<>();
+    private final Map<UUID, Location> pendingReturns    = new HashMap<>();
 
     public DuelManager(MinecraftHeldenPlugin plugin) {
         this.plugin = plugin;
+    }
+
+    public void stop() {
+        for (DuelRequest request : offeneRequests.values()) request.cancel();
+        offeneRequests.clear();
+
+        for (DuelCountdown countdown : new HashSet<>(countdowns.values())) {
+            abbrecheCountdown(countdown, null);
+        }
+
+        for (AktivesDuel duel : new HashSet<>(aktiveDuels.values())) {
+            BossBar bar = duel.getBossBar();
+            if (bar != null) {
+                bar.removeAll();
+                bar.setVisible(false);
+            }
+            if (duel instanceof TeamDuelProxy) continue;
+            restoreOnlinePlayer(duel.uuid1, duel.getPosGewinner(duel.uuid1));
+            restoreOnlinePlayer(duel.uuid2, duel.getPosGewinner(duel.uuid2));
+        }
+        aktiveDuels.clear();
+
+        pendingReturns.forEach(this::restoreOnlinePlayer);
+        pendingReturns.clear();
+    }
+
+    private void restoreOnlinePlayer(UUID uuid, Location location) {
+        if (uuid == null || location == null) return;
+        Player player = Bukkit.getPlayer(uuid);
+        if (player != null && player.isOnline() && !player.isDead()) player.teleport(location);
     }
 
     // ── Request ───────────────────────────────────────────────────────────────
@@ -36,7 +68,9 @@ public class DuelManager {
         if (requester.equals(ziel)) {
             requester.sendMessage(pre + "§cDu kannst dich nicht selbst herausfordern."); return false;
         }
-        if (isImDuel(requester) || isImDuel(ziel)) {
+        if (isImDuel(requester) || isImDuel(ziel)
+                || plugin.getTeamDuelManager().isImTeamDuel(requester)
+                || plugin.getTeamDuelManager().isImTeamDuel(ziel)) {
             requester.sendMessage(pre + "§cEiner von euch ist bereits in einem Duel."); return false;
         }
         if (plugin.getCombatManager().isImCombat(requester)) {
@@ -54,19 +88,24 @@ public class DuelManager {
         if (sd.getDuelAnzahl() <= 0) {
             requester.sendMessage(pre + "§cDu hast keine Duelle mehr übrig!"); return false;
         }
+        if (offeneRequests.values().stream()
+                .anyMatch(open -> open.getZielUuid().equals(ziel.getUniqueId()))) {
+            requester.sendMessage(pre + "§cDieser Spieler hat bereits eine offene Duel-Anfrage.");
+            return false;
+        }
 
         // Alten Request canceln
         DuelRequest alter = offeneRequests.get(requester.getUniqueId());
         if (alter != null) alter.cancel();
 
-        int timeout        = plugin.getConfig().getInt("duels.request-timeout", 60);
-        int countdownDauer = plugin.getConfig().getInt("duels.countdown-dauer", 60);
+        int timeout        = Math.max(1, Math.min(3600, plugin.getConfig().getInt("duels.request-timeout", 60)));
+        int countdownDauer = Math.max(1, Math.min(3600, plugin.getConfig().getInt("duels.countdown-dauer", 60)));
         int verbleibendeDuels = sd.getDuelAnzahl();
         Location duelSpawn = getDuelSpawn();
 
         DuelRequest request = new DuelRequest(requester.getUniqueId(), ziel.getUniqueId());
         BukkitTask expireTask = Bukkit.getScheduler().runTaskLater(plugin, () -> {
-            if (offeneRequests.containsKey(requester.getUniqueId())) {
+            if (offeneRequests.get(requester.getUniqueId()) == request) {
                 offeneRequests.remove(requester.getUniqueId());
                 if (requester.isOnline()) requester.sendMessage(pre + "§7Dein Duel-Request an §e" + ziel.getName() + " §7ist abgelaufen.");
                 if (ziel.isOnline())      ziel.sendMessage(pre + "§7Der Duel-Request von §e" + requester.getName() + " §7ist abgelaufen.");
@@ -127,6 +166,18 @@ public class DuelManager {
         offeneRequests.remove(requesterUuid);
 
         // Prüfungen zum Zeitpunkt des Annehmens
+        if (!plugin.getConfig().getBoolean("duels.aktiv", true)) {
+            ziel.sendMessage(pre + "§cDuels sind deaktiviert.");
+            requester.sendMessage(pre + "§cDas Duel kann nicht gestartet werden.");
+            return false;
+        }
+        if (isImDuel(ziel) || isImDuel(requester)
+                || plugin.getTeamDuelManager().isImTeamDuel(ziel)
+                || plugin.getTeamDuelManager().isImTeamDuel(requester)) {
+            ziel.sendMessage(pre + "§cEiner von euch ist bereits in einem Duel.");
+            requester.sendMessage(pre + "§cEiner von euch ist bereits in einem Duel.");
+            return false;
+        }
         if (plugin.getCombatManager().isImCombat(ziel)) {
             ziel.sendMessage(pre + "§cDu bist im Combat! Warte bis der Combat endet.");
             requester.sendMessage(pre + "§e" + ziel.getName() + " §cist im Combat und kann das Duel nicht annehmen.");
@@ -145,7 +196,7 @@ public class DuelManager {
         }
 
         SpielerDaten sdReq = plugin.getSpielerManager().get(requester);
-        if (sdReq == null || sdReq.getDuelAnzahl() <= 0) {
+        if (sdReq == null || sdReq.isAusgeschieden() || sdReq.getDuelAnzahl() <= 0) {
             requester.sendMessage(pre + "§cDu hast keine Duelle mehr übrig!");
             ziel.sendMessage(pre + "§cDas Duel kann nicht gestartet werden."); return false;
         }
@@ -185,55 +236,139 @@ public class DuelManager {
     }
 
     private void starteCountdown(Player p1, Player p2, boolean duelAnzahlAbgezogen) {
-        int dauer = plugin.getConfig().getInt("duels.countdown-dauer", 60);
+        int dauer = Math.max(1, Math.min(3600, plugin.getConfig().getInt("duels.countdown-dauer", 60)));
         BarColor farbe = CombatManager.parseFarbe(
             plugin.getConfig().getString("duels.countdown-farbe", "YELLOW"));
 
+        Location pos1 = p1.getLocation().clone();
+        Location pos2 = p2.getLocation().clone();
+        Location duelSpawn = getDuelSpawn();
         BossBar bar = Bukkit.createBossBar("", farbe, BarStyle.SOLID);
         bar.addPlayer(p1);
         bar.addPlayer(p2);
         bar.setVisible(true);
 
-        Location pos1 = p1.getLocation().clone();
-        Location pos2 = p2.getLocation().clone();
+        if (!p1.teleport(duelSpawn) || !p2.teleport(duelSpawn)) {
+            bar.removeAll();
+            bar.setVisible(false);
+            p1.teleport(pos1);
+            p2.teleport(pos2);
+            if (duelAnzahlAbgezogen) refundDuelAnzahl(p1.getUniqueId());
+            p1.sendMessage(prefix() + "§cDas Duel konnte nicht gestartet werden (Teleport abgebrochen).");
+            p2.sendMessage(prefix() + "§cDas Duel konnte nicht gestartet werden (Teleport abgebrochen).");
+            return;
+        }
 
-        Location duelSpawn = getDuelSpawn();
-        p1.teleport(duelSpawn);
-        p2.teleport(duelSpawn);
-
+        DuelCountdown countdown = new DuelCountdown(p1, p2, pos1, pos2, bar, duelAnzahlAbgezogen);
+        countdowns.put(p1.getUniqueId(), countdown);
+        countdowns.put(p2.getUniqueId(), countdown);
         final int[] sekunden = {dauer};
-        BukkitTask[] taskHolder = new BukkitTask[1];
-        taskHolder[0] = Bukkit.getScheduler().runTaskTimer(plugin, () -> {
+        countdown.task = Bukkit.getScheduler().runTaskTimer(plugin, () -> {
             if (!p1.isOnline() || !p2.isOnline()) {
-                taskHolder[0].cancel();
-                bar.removeAll(); bar.setVisible(false);
-                // Nur Refund wenn DuelAnzahl tatsächlich abgezogen wurde (nicht bei Force-Duel)
-                if (duelAnzahlAbgezogen) {
-                    de.minecrafthelden.plugin.model.SpielerDaten sdReq = plugin.getSpielerManager().get(p1);
-                    if (sdReq != null) {
-                        sdReq.setDuelAnzahl(sdReq.getDuelAnzahl() + 1);
-                        plugin.getSpielerManager().speichern();
-                    }
-                }
                 Player offline = !p1.isOnline() ? p1 : p2;
-                Player online  = !p1.isOnline() ? p2 : p1;
-                if (online.isOnline()) online.sendMessage(prefix() + "§7Das Duel wurde abgebrochen – §e" + offline.getName() + " §7ist offline gegangen.");
+                abbrecheCountdown(countdown,
+                    prefix() + "§7Das Duel wurde abgebrochen – §e" + offline.getName() + " §7ist offline gegangen.");
                 return;
             }
             if (sekunden[0] <= 0) {
-                taskHolder[0].cancel();
-                bar.removeAll(); bar.setVisible(false);
+                beendeCountdown(countdown);
                 starteDuelCombat(p1, p2, pos1, pos2);
                 return;
             }
             bar.setProgress(Math.max(0, Math.min(1, (double) sekunden[0] / dauer)));
             bar.setTitle("§e§lDuel startet in: §f" + formatZeit(sekunden[0]));
             if (sekunden[0] <= 5) {
-                for (Player p : new Player[]{p1, p2})
-                    if (p.isOnline()) p.playSound(p.getLocation(), Sound.UI_BUTTON_CLICK, 1f, 1.2f);
+                for (Player player : new Player[]{p1, p2}) {
+                    if (player.isOnline()) player.playSound(player.getLocation(), Sound.UI_BUTTON_CLICK, 1f, 1.2f);
+                }
             }
             sekunden[0]--;
         }, 0L, 20L);
+    }
+
+    private void beendeCountdown(DuelCountdown countdown) {
+        if (countdown.beendet) return;
+        countdown.beendet = true;
+        countdowns.remove(countdown.p1.getUniqueId(), countdown);
+        countdowns.remove(countdown.p2.getUniqueId(), countdown);
+        if (countdown.task != null) countdown.task.cancel();
+        countdown.bar.removeAll();
+        countdown.bar.setVisible(false);
+    }
+
+    private void abbrecheCountdown(DuelCountdown countdown, String nachricht) {
+        abbrecheCountdown(countdown, nachricht, null);
+    }
+
+    private void abbrecheCountdown(DuelCountdown countdown, String nachricht, UUID quitterUuid) {
+        if (countdown.beendet) return;
+        beendeCountdown(countdown);
+        restorePosition(countdown.p1, countdown.pos1,
+            countdown.p1.getUniqueId().equals(quitterUuid));
+        restorePosition(countdown.p2, countdown.pos2,
+            countdown.p2.getUniqueId().equals(quitterUuid));
+        plugin.getItemLimitManager().resetteDuelZaehler(countdown.p1.getUniqueId());
+        plugin.getItemLimitManager().resetteDuelZaehler(countdown.p2.getUniqueId());
+        if (countdown.duelAnzahlAbgezogen) refundDuelAnzahl(countdown.p1.getUniqueId());
+        if (nachricht != null) {
+            if (countdown.p1.isOnline()) countdown.p1.sendMessage(nachricht);
+            if (countdown.p2.isOnline()) countdown.p2.sendMessage(nachricht);
+        }
+    }
+
+    private void refundDuelAnzahl(UUID requesterUuid) {
+        SpielerDaten requesterData = plugin.getSpielerManager().get(requesterUuid);
+        if (requesterData == null) return;
+        requesterData.setDuelAnzahl(requesterData.getDuelAnzahl() + 1);
+        plugin.getSpielerManager().speichern();
+    }
+
+    private void restorePosition(Player player, Location location, boolean leaving) {
+        if (!leaving && player.isOnline() && !player.isDead()) {
+            player.teleport(location);
+        } else {
+            pendingReturns.put(player.getUniqueId(), location.clone());
+        }
+    }
+
+    public boolean isInCountdown(Player player) {
+        return countdowns.containsKey(player.getUniqueId());
+    }
+
+    public boolean cancelCountdown(Player player, String reason) {
+        return cancelCountdown(player, reason, false);
+    }
+
+    public boolean cancelCountdownOnQuit(Player player, String reason) {
+        return cancelCountdown(player, reason, true);
+    }
+
+    public boolean cancelCountdownOnDeath(Player player, String reason) {
+        return cancelCountdown(player, reason, true);
+    }
+
+    private boolean cancelCountdown(Player player, String reason, boolean forcePendingReturn) {
+        DuelCountdown countdown = countdowns.get(player.getUniqueId());
+        if (countdown == null) return false;
+        abbrecheCountdown(countdown, reason,
+            forcePendingReturn ? player.getUniqueId() : null);
+        return true;
+    }
+
+    public void returnPending(Player player) {
+        UUID uuid = player.getUniqueId();
+        Location location = pendingReturns.get(uuid);
+        if (location == null || !player.isOnline() || player.isDead()) return;
+        pendingReturns.remove(uuid);
+        player.teleport(location);
+    }
+
+    public Location consumePendingReturn(UUID uuid) {
+        return pendingReturns.remove(uuid);
+    }
+
+    public void queuePendingReturn(UUID uuid, Location location) {
+        if (uuid != null && location != null) pendingReturns.put(uuid, location.clone());
     }
 
     // ── Duel Combat ───────────────────────────────────────────────────────────
@@ -327,16 +462,20 @@ public class DuelManager {
         }, 40L); // 2 Sekunden nach Tod
 
         // Nur Gewinner nach konfigurierter Zeit zurück teleportieren
-        int verzoegerungSek = plugin.getConfig().getInt("duels.gewinner-tp-verzoegerung", 90);
+        int verzoegerungSek = Math.max(0, Math.min(3600,
+            plugin.getConfig().getInt("duels.gewinner-tp-verzoegerung", 90)));
         long verzoegerungTicks = verzoegerungSek * 20L;
 
         gewinner.sendMessage(pre + "§a§lDuel gewonnen! §7Du wirst in §e"
             + formatZeit(verzoegerungSek) + " §7zurück teleportiert.");
 
         Bukkit.getScheduler().runTaskLater(plugin, () -> {
+            Location rueckkehr = duel.getPosGewinner(gewinner.getUniqueId());
             if (gewinner.isOnline()) {
-                gewinner.teleport(duel.getPosGewinner(gewinner.getUniqueId()));
+                gewinner.teleport(rueckkehr);
                 gewinner.sendMessage(pre + "§7Du wurdest zurück teleportiert.");
+            } else if (rueckkehr != null) {
+                pendingReturns.put(gewinner.getUniqueId(), rueckkehr.clone());
             }
         }, verzoegerungTicks);
     }
@@ -386,22 +525,27 @@ public class DuelManager {
         }, 40L);
 
         if (gegner != null && gegner.isOnline()) {
-            int verzoegerungSek = plugin.getConfig().getInt("duels.gewinner-tp-verzoegerung", 90);
+            int verzoegerungSek = Math.max(0, Math.min(3600,
+                plugin.getConfig().getInt("duels.gewinner-tp-verzoegerung", 90)));
             gegner.sendMessage(pre + "§a§lDuel gewonnen! §7Du wirst in §e"
                 + formatZeit(verzoegerungSek) + " §7zurück teleportiert.");
             Bukkit.getScheduler().runTaskLater(plugin, () -> {
+                Location rueckkehr = duel.getPosGewinner(gegner.getUniqueId());
                 if (gegner.isOnline()) {
-                    gegner.teleport(duel.getPosGewinner(gegner.getUniqueId()));
+                    gegner.teleport(rueckkehr);
                     gegner.sendMessage(pre + "§7Du wurdest zurück teleportiert.");
+                } else if (rueckkehr != null) {
+                    pendingReturns.put(gegner.getUniqueId(), rueckkehr.clone());
                 }
-            }, verzoegerungSek * 20L);
+            }, Math.max(0, Math.min(72_000, verzoegerungSek * 20L)));
         }
     }
 
     // ── Helfer ────────────────────────────────────────────────────────────────
 
     public boolean isImDuel(Player player) {
-        return aktiveDuels.containsKey(player.getUniqueId());
+        UUID uuid = player.getUniqueId();
+        return aktiveDuels.containsKey(uuid) || countdowns.containsKey(uuid);
     }
 
     public boolean sindImDuelMiteinander(Player p1, Player p2) {
@@ -449,6 +593,7 @@ public class DuelManager {
     }
 
     public String formatZeit(int sek) {
+        sek = Math.max(0, sek);
         int m = sek / 60, s = sek % 60;
         return m > 0 ? m + ":" + String.format("%02d", s) : sek + "s";
     }
@@ -456,6 +601,27 @@ public class DuelManager {
     private String prefix() { return plugin.getConfig().getString("prefix", "§8[§cHelden§8] §r"); }
 
     // ── Innere Klassen ────────────────────────────────────────────────────────
+
+    private static class DuelCountdown {
+        private final Player p1;
+        private final Player p2;
+        private final Location pos1;
+        private final Location pos2;
+        private final BossBar bar;
+        private final boolean duelAnzahlAbgezogen;
+        private BukkitTask task;
+        private boolean beendet;
+
+        private DuelCountdown(Player p1, Player p2, Location pos1, Location pos2,
+                              BossBar bar, boolean duelAnzahlAbgezogen) {
+            this.p1 = p1;
+            this.p2 = p2;
+            this.pos1 = pos1;
+            this.pos2 = pos2;
+            this.bar = bar;
+            this.duelAnzahlAbgezogen = duelAnzahlAbgezogen;
+        }
+    }
 
     public static class DuelRequest {
         private final UUID requesterUuid;

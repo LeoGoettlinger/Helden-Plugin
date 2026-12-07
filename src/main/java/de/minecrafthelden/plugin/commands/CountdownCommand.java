@@ -26,7 +26,7 @@ public class CountdownCommand implements CommandExecutor, TabCompleter {
 
         if (args.length == 0) { hilfe(sender, pre); return true; }
 
-        switch (args[0].toLowerCase()) {
+        switch (args[0].toLowerCase(java.util.Locale.ROOT)) {
 
             case "start" -> {
                 // Optionale Länge: /countdown start 60

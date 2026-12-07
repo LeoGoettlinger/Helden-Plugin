@@ -31,7 +31,7 @@ public class LinkedHeartCommand implements CommandExecutor, TabCompleter {
 
         if (args.length == 0) { hilfe(sender); return true; }
 
-        switch (args[0].toLowerCase()) {
+        switch (args[0].toLowerCase(java.util.Locale.ROOT)) {
 
             case "aktiv" -> {
                 if (args.length < 2) {
@@ -51,7 +51,7 @@ public class LinkedHeartCommand implements CommandExecutor, TabCompleter {
                     sender.sendMessage(pre + "§7Modus: §e" + plugin.getConfig().getString("linked-heart.modus", "MANUELL"));
                     return true;
                 }
-                String modus = args[1].toUpperCase();
+                String modus = args[1].toUpperCase(java.util.Locale.ROOT);
                 if (!modus.equals("RANDOM") && !modus.equals("MANUELL")) {
                     sender.sendMessage(pre + "§cNur §eRANDOM §coder §eMANUELL§c."); return true;
                 }
@@ -75,7 +75,10 @@ public class LinkedHeartCommand implements CommandExecutor, TabCompleter {
             // /lh set <Sp1> <Sp2>  – Partner setzen (auch offline)
             case "set", "create" -> {
                 if (args.length < 3) { sender.sendMessage(pre + "§cNutzung: §e/lh set <Sp1> <Sp2>"); return true; }
-                plugin.getSpielerManager().setzePartner(args[1], args[2]);
+                if (!plugin.getSpielerManager().setzePartner(args[1], args[2])) {
+                    sender.sendMessage(pre + "§cEin Spieler kann nicht mit sich selbst verlinkt sein.");
+                    return true;
+                }
                 sender.sendMessage(pre + "§e" + args[1] + " §7& §e" + args[2] + " §7verlinkt! §c💔");
                 plugin.getActionBarManager().aktualisiereAlle();
             }

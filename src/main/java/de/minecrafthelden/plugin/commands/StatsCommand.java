@@ -39,7 +39,7 @@ public class StatsCommand implements CommandExecutor, TabCompleter {
         }
 
         boolean eigene = sender instanceof Player p && p.getName().equalsIgnoreCase(zielName);
-        String sub = args.length >= 2 ? args[1].toLowerCase() : "uebersicht";
+        String sub = args.length >= 2 ? args[1].toLowerCase(java.util.Locale.ROOT) : "uebersicht";
 
         switch (sub) {
             case "kills"     -> zeigeKills(sender, sd, eigene);
@@ -196,12 +196,12 @@ public class StatsCommand implements CommandExecutor, TabCompleter {
         List<String> result = new ArrayList<>();
         if (args.length == 1) {
             plugin.getSpielerManager().alle().forEach(sd -> {
-                if (sd.getName().toLowerCase().startsWith(args[0].toLowerCase()))
+                if (sd.getName().toLowerCase(java.util.Locale.ROOT).startsWith(args[0].toLowerCase(java.util.Locale.ROOT)))
                     result.add(sd.getName());
             });
         } else if (args.length == 2) {
             for (String s : List.of("kills", "tode", "duels")) {
-                if (s.startsWith(args[1].toLowerCase())) result.add(s);
+                if (s.startsWith(args[1].toLowerCase(java.util.Locale.ROOT))) result.add(s);
             }
         }
         return result;

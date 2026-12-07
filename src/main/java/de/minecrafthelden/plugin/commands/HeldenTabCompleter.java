@@ -26,7 +26,7 @@ public class HeldenTabCompleter implements TabCompleter {
 
     private List<String> filter(List<String> liste, String prefix) {
         return liste.stream()
-            .filter(s -> s.toLowerCase().startsWith(prefix.toLowerCase()))
+            .filter(s -> s.toLowerCase(java.util.Locale.ROOT).startsWith(prefix.toLowerCase(java.util.Locale.ROOT)))
             .collect(Collectors.toList());
     }
 
@@ -59,7 +59,7 @@ public class HeldenTabCompleter implements TabCompleter {
         ), args[0]);
 
         if (args.length == 2) {
-            return switch (args[0].toLowerCase()) {
+            return switch (args[0].toLowerCase(java.util.Locale.ROOT)) {
                 case "reset"         -> spielerNamen(args[1]);
                 case "setleben"      -> spielerNamen(args[1]);
                 case "create"        -> spielerNamen(args[1]);
@@ -75,7 +75,7 @@ public class HeldenTabCompleter implements TabCompleter {
         }
 
         if (args.length == 3) {
-            return switch (args[0].toLowerCase()) {
+            return switch (args[0].toLowerCase(java.util.Locale.ROOT)) {
                 case "setleben" -> filter(List.of("1", "2", "3"), args[2]);
                 case "create"   -> spielerNamen(args[2]);
                 case "add"      -> spielerNamen(args[2]);
@@ -92,7 +92,7 @@ public class HeldenTabCompleter implements TabCompleter {
         if (args.length == 1) return filter(List.of(
             "aktiv", "modus", "random", "set", "remove", "list"), args[0]);
         if (args.length == 2) {
-            return switch (args[0].toLowerCase()) {
+            return switch (args[0].toLowerCase(java.util.Locale.ROOT)) {
                 case "aktiv"  -> filter(List.of("an", "aus"), args[1]);
                 case "modus"  -> filter(List.of("RANDOM", "MANUELL"), args[1]);
                 case "set"    -> spielerNamen(args[1]);

@@ -17,6 +17,8 @@ public class PlayerRespawnListener implements Listener {
     @EventHandler
     public void onRespawn(PlayerRespawnEvent event) {
         Player player = event.getPlayer();
+        org.bukkit.Location pendingReturn = plugin.getDuelManager().consumePendingReturn(player.getUniqueId());
+        if (pendingReturn != null) event.setRespawnLocation(pendingReturn);
         plugin.getServer().getScheduler().runTaskLater(plugin, () -> {
             if (player.isOnline()) plugin.getActionBarManager().sofortAktualisieren(player);
         }, 5L);

@@ -1,0 +1,14 @@
+# Gradle state and generated build output
+.gradle/
+**/.gradle/
+build/
+**/build/
+bin/
+**/bin/
+
+# Java compiler output
+*.class
+
+# IDE files
+.idea/
+*.iml

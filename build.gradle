@@ -1,14 +1,19 @@
 plugins {
     id 'java'
-    id 'com.github.johnrengelman.shadow' version '8.1.1'
 }
 
 group = 'de.minecrafthelden'
-version = '3.10'
+version = '3.12'
+
+// Build against either requested Paper API line. The default is the newest supported API.
+def paperVersion = providers.gradleProperty('paperVersion').getOrElse('26.3')
+if (!['26.2', '26.3'].contains(paperVersion)) {
+    throw new GradleException("Unsupported Paper version '${paperVersion}'. Use -PpaperVersion=26.2 or 26.3.")
+}
 
 java {
     toolchain {
-        languageVersion = JavaLanguageVersion.of(21)
+        languageVersion = JavaLanguageVersion.of(25)
     }
 }
 
@@ -18,15 +23,25 @@ repositories {
 }
 
 dependencies {
-    compileOnly 'io.papermc.paper:paper-api:1.21.1-R0.1-SNAPSHOT'
+    compileOnly "io.papermc.paper:paper-api:${paperVersion}-R0.1-SNAPSHOT"
+    testImplementation "io.papermc.paper:paper-api:${paperVersion}-R0.1-SNAPSHOT"
+    testImplementation 'org.junit.jupiter:junit-jupiter:5.11.4'
 }
 
-tasks {
-    shadowJar {
-        archiveFileName = 'MinecraftHelden.jar'
-        archiveClassifier = ''
-    }
-    build { dependsOn shadowJar }
-    compileJava { options.encoding = 'UTF-8' }
-    processResources { filteringCharset = 'UTF-8' }
+tasks.withType(JavaCompile).configureEach {
+    options.encoding = 'UTF-8'
+    options.release = 25
+}
+
+processResources {
+    filteringCharset = 'UTF-8'
+}
+
+test {
+    useJUnitPlatform()
+}
+
+tasks.named('jar') {
+    // Paper provides all runtime APIs used by the plugin, so a plain JAR is sufficient.
+    archiveFileName = 'MinecraftHelden.jar'
 }

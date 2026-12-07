@@ -20,7 +20,7 @@ public class SpielerManager {
 
     private final Map<String, SpielerDaten> daten = new LinkedHashMap<>();
 
-    private long letzteAenderung            = 0L;
+    private volatile long letzteAenderung   = 0L;
     private volatile boolean schreibtGerade = false;
     private BukkitTask watcherTask;
 
@@ -57,8 +57,8 @@ public class SpielerManager {
                 catch (IllegalArgumentException ignored) {}
             }
 
-            sd.setHerzen(sec.getInt("herzen", start));
             sd.setMaxHerzen(sec.getInt("max-herzen", start));
+            sd.setHerzen(sec.getInt("herzen", start));
             sd.setAufLinkedHeart(sec.getBoolean("linked-heart", false));
             sd.setAusgeschieden(sec.getBoolean("ausgeschieden", false));
             sd.setLinkedHeartPartner(sec.getString("linked-heart-partner", ""));
@@ -69,7 +69,7 @@ public class SpielerManager {
             sec.getStringList("stats.tode").forEach(sd::addTodEintrag);
             sec.getStringList("stats.duels").forEach(sd::addDuelEintrag);
 
-            daten.put(name.toLowerCase(), sd);
+            daten.put(name.toLowerCase(Locale.ROOT), sd);
         }
 
         letzteAenderung = datei.lastModified();
@@ -78,7 +78,11 @@ public class SpielerManager {
     private void erstelleBeispielDatei() {
         YamlConfiguration cfg = new YamlConfiguration();
         cfg.set("# Info", "Spielerdaten. UUID wird automatisch beim ersten Join gesetzt.");
-        try { cfg.save(datei); } catch (IOException ignored) {}
+        try {
+            cfg.save(datei);
+        } catch (IOException e) {
+            plugin.getLogger().warning("spieler.yml konnte nicht erstellt werden: " + e.getMessage());
+        }
     }
 
     // ── Datei speichern ──────────────────────────────────────────────────────
@@ -108,8 +112,8 @@ public class SpielerManager {
         } catch (IOException e) {
             plugin.getLogger().warning("spieler.yml Speicherfehler: " + e.getMessage());
         } finally {
-            Bukkit.getScheduler().runTaskLaterAsynchronously(plugin,
-                () -> schreibtGerade = false, 5L);
+            // Saving is synchronous; release the watcher guard even during plugin shutdown.
+            schreibtGerade = false;
         }
     }
 
@@ -133,7 +137,7 @@ public class SpielerManager {
 
     private void wendeAenderungenAn(Map<String, SpielerDaten> alt) {
         for (SpielerDaten sd : daten.values()) {
-            SpielerDaten altSd = alt.get(sd.getName().toLowerCase());
+            SpielerDaten altSd = alt.get(sd.getName().toLowerCase(Locale.ROOT));
             Player player = getOnlinePlayer(sd);
             if (player == null) continue;
 
@@ -172,14 +176,14 @@ public class SpielerManager {
             if (player.getUniqueId().equals(sd.getUuid())) {
                 String alterName = sd.getName();
                 sd.setName(player.getName());
-                daten.remove(alterName.toLowerCase());
-                daten.put(player.getName().toLowerCase(), sd);
+                daten.remove(alterName.toLowerCase(Locale.ROOT));
+                daten.put(player.getName().toLowerCase(Locale.ROOT), sd);
                 speichern();
                 return sd;
             }
         }
 
-        SpielerDaten sd = daten.get(player.getName().toLowerCase());
+        SpielerDaten sd = daten.get(player.getName().toLowerCase(Locale.ROOT));
         if (sd != null) {
             if (sd.getUuid() == null) {
                 sd.setUuid(player.getUniqueId());
@@ -191,7 +195,7 @@ public class SpielerManager {
         int start = plugin.getConfig().getInt("start-herzen", 3);
         sd = new SpielerDaten(player.getName(), start, plugin.getConfig().getInt("duels.standard-anzahl", 2));
         sd.setUuid(player.getUniqueId());
-        daten.put(player.getName().toLowerCase(), sd);
+        daten.put(player.getName().toLowerCase(Locale.ROOT), sd);
         speichern();
         return sd;
     }
@@ -199,23 +203,23 @@ public class SpielerManager {
     // ── Offline-Bearbeitung ───────────────────────────────────────────────────
 
     public SpielerDaten getOderErstelle(String name) {
-        SpielerDaten sd = daten.get(name.toLowerCase());
+        SpielerDaten sd = daten.get(name.toLowerCase(Locale.ROOT));
         if (sd != null) return sd;
 
         int start = plugin.getConfig().getInt("start-herzen", 3);
         sd = new SpielerDaten(name, start, plugin.getConfig().getInt("duels.standard-anzahl", 2));
-        daten.put(name.toLowerCase(), sd);
+        daten.put(name.toLowerCase(Locale.ROOT), sd);
         speichern();
         return sd;
     }
 
-    public SpielerDaten get(String name) { return daten.get(name.toLowerCase()); }
+    public SpielerDaten get(String name) { return daten.get(name.toLowerCase(Locale.ROOT)); }
 
     public SpielerDaten get(Player player) {
         for (SpielerDaten sd : daten.values()) {
             if (player.getUniqueId().equals(sd.getUuid())) return sd;
         }
-        return daten.get(player.getName().toLowerCase());
+        return daten.get(player.getName().toLowerCase(Locale.ROOT));
     }
 
     public SpielerDaten get(UUID uuid) {
@@ -229,12 +233,31 @@ public class SpielerManager {
 
     // ── Linked Heart ─────────────────────────────────────────────────────────
 
-    public void setzePartner(String name1, String name2) {
-        SpielerDaten sd1 = getOderErstelle(name1);
-        SpielerDaten sd2 = getOderErstelle(name2);
+    public boolean setzePartner(String name1, String name2) {
+        if (name1 == null || name2 == null || name1.isBlank() || name2.isBlank()
+                || name1.trim().equalsIgnoreCase(name2.trim())) return false;
+
+        SpielerDaten sd1 = getOderErstelle(name1.trim());
+        SpielerDaten sd2 = getOderErstelle(name2.trim());
+        if (sd1 == sd2) return false;
+
+        trenneBisherigenPartner(sd1);
+        trenneBisherigenPartner(sd2);
         sd1.setLinkedHeartPartner(sd2.getName());
         sd2.setLinkedHeartPartner(sd1.getName());
         speichern();
+        return true;
+    }
+
+    private void trenneBisherigenPartner(SpielerDaten sd) {
+        String partnerName = sd.getLinkedHeartPartner();
+        if (partnerName.isEmpty()) return;
+
+        sd.setLinkedHeartPartner("");
+        SpielerDaten partner = get(partnerName);
+        if (partner != null && sd.getName().equalsIgnoreCase(partner.getLinkedHeartPartner())) {
+            partner.setLinkedHeartPartner("");
+        }
     }
 
     public void entfernePartner(String name) {
@@ -244,7 +267,9 @@ public class SpielerManager {
         sd.setLinkedHeartPartner("");
         if (!partnerName.isEmpty()) {
             SpielerDaten partner = get(partnerName);
-            if (partner != null) partner.setLinkedHeartPartner("");
+            if (partner != null && sd.getName().equalsIgnoreCase(partner.getLinkedHeartPartner())) {
+                partner.setLinkedHeartPartner("");
+            }
         }
         speichern();
     }
@@ -436,8 +461,8 @@ public class SpielerManager {
         SpielerDaten sd = getOderErstelle(name);
         int start     = plugin.getConfig().getInt("start-herzen", 3);
         int duelStart = plugin.getConfig().getInt("duels.standard-anzahl", 2);
-        sd.setHerzen(start);
         sd.setMaxHerzen(start);
+        sd.setHerzen(start);
         sd.setAufLinkedHeart(false);
         sd.setAusgeschieden(false);
         sd.setDuelAnzahl(duelStart);
@@ -455,8 +480,8 @@ public class SpielerManager {
         int start     = plugin.getConfig().getInt("start-herzen", 3);
         int duelStart = plugin.getConfig().getInt("duels.standard-anzahl", 2);
         for (SpielerDaten sd : daten.values()) {
-            sd.setHerzen(start);
             sd.setMaxHerzen(start);
+            sd.setHerzen(start);
             sd.setAufLinkedHeart(false);
             sd.setAusgeschieden(false);
             sd.setDuelAnzahl(duelStart);

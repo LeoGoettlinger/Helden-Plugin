@@ -25,8 +25,10 @@ public class PlayerJoinListener implements Listener {
 
         plugin.getServer().getScheduler().runTaskLater(plugin, () -> {
             if (!player.isOnline()) return;
+            plugin.getDuelManager().returnPending(player);
             plugin.getNametagManager().aktualisiere(player);
             plugin.getActionBarManager().sofortAktualisieren(player);
+            plugin.getItemLimitManager().pruefeInventar(player);
 
             if (sd.isAusgeschieden() && plugin.getConfig().getBoolean("spiel-aktiv", true)) {
                 // AusgeschiedenManager übernimmt: Bann prüfen, Spectator setzen,

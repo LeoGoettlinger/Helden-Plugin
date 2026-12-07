@@ -9,6 +9,7 @@ import org.bukkit.entity.Player;
 import org.bukkit.scheduler.BukkitTask;
 
 import java.util.HashMap;
+import java.util.Iterator;
 import java.util.Map;
 import java.util.UUID;
 
@@ -25,51 +26,58 @@ public class CombatManager {
     }
 
     public void start() {
+        if (tickTask != null && !tickTask.isCancelled()) return;
         tickTask = Bukkit.getScheduler().runTaskTimer(plugin, this::tick, 20L, 20L);
     }
 
     public void stop() {
         if (tickTask != null) tickTask.cancel();
-        combatBars.values().forEach(b -> { b.removeAll(); b.setVisible(false); });
+        combatBars.values().forEach(bar -> {
+            bar.removeAll();
+            bar.setVisible(false);
+        });
         combatBars.clear();
         combatTimer.clear();
     }
 
     private void tick() {
         long now = System.currentTimeMillis();
-        combatTimer.entrySet().removeIf(entry -> {
-            if (now >= entry.getValue()) {
-                entferneBossBar(entry.getKey());
-                Player p = Bukkit.getPlayer(entry.getKey());
-                if (p != null) {
-                    p.sendMessage(plugin.getConfig().getString(
-                        "combat.nachricht-ende", "§aDu bist nicht mehr im Kampf."));
-                    plugin.getItemLimitManager().resetteZaehler(p);
-                }
-                return true;
+        Iterator<Map.Entry<UUID, Long>> iterator = combatTimer.entrySet().iterator();
+        while (iterator.hasNext()) {
+            Map.Entry<UUID, Long> entry = iterator.next();
+            UUID uuid = entry.getKey();
+            long end = entry.getValue();
+            if (now >= end) {
+                iterator.remove();
+                combatEndCleanup(uuid, true);
+                continue;
             }
-            Player p = Bukkit.getPlayer(entry.getKey());
-            if (p != null) aktualisiereBossBar(p, entry.getValue(), now);
-            return false;
-        });
+
+            Player player = Bukkit.getPlayer(uuid);
+            if (player != null) aktualisiereBossBar(player, end, now);
+        }
     }
 
     public void setCombat(Player p1, Player p2) {
-        int sekPerTreffer = plugin.getConfig().getInt("combat.sekunden-pro-treffer", 2);
-        int maxDauer      = plugin.getConfig().getInt("combat.max-dauer", 30);
-        int minDauer      = plugin.getConfig().getInt("combat.min-dauer", 5);
+        if (p1 == null || p2 == null || p1.equals(p2)) return;
+
+        int sekProTreffer = Math.max(1, plugin.getConfig().getInt("combat.sekunden-pro-treffer", 2));
+        int maxDauer = Math.max(1, plugin.getConfig().getInt("combat.max-dauer", 30));
+        int minDauer = Math.max(1, plugin.getConfig().getInt("combat.min-dauer", 5));
+        minDauer = Math.min(minDauer, maxDauer);
         long now = System.currentTimeMillis();
 
-        for (Player p : new Player[]{p1, p2}) {
-            long current = combatTimer.getOrDefault(p.getUniqueId(), now);
+        for (Player player : new Player[]{p1, p2}) {
+            boolean warImCombat = isImCombat(player);
+            long current = combatTimer.getOrDefault(player.getUniqueId(), now);
             long neu = Math.min(now + maxDauer * 1000L,
-                Math.max(now + minDauer * 1000L, current + sekPerTreffer * 1000L));
-            boolean warImCombat = combatTimer.containsKey(p.getUniqueId());
-            combatTimer.put(p.getUniqueId(), neu);
+                Math.max(now + minDauer * 1000L, current + sekProTreffer * 1000L));
+            combatTimer.put(player.getUniqueId(), neu);
             if (!warImCombat) {
-                p.sendMessage(plugin.getConfig().getString(
+                plugin.getItemLimitManager().resetteZaehler(player);
+                player.sendMessage(plugin.getConfig().getString(
                     "combat.nachricht-start", "§cDu bist jetzt im Kampf!"));
-                erstelleBossBar(p);
+                erstelleBossBar(player);
             }
         }
     }
@@ -77,8 +85,9 @@ public class CombatManager {
     public void verarbeiteCombatLog(Player player) {
         if (!isImCombat(player)) return;
         if (!plugin.getConfig().getBoolean("combat.combat-log-aktiv", true)) return;
+
         combatTimer.remove(player.getUniqueId());
-        entferneBossBar(player.getUniqueId());
+        combatEndCleanup(player.getUniqueId(), false);
         plugin.getSpielerManager().verarbeiteHerzVerlust(player, null, "combat-log");
     }
 
@@ -87,7 +96,7 @@ public class CombatManager {
         if (end == null) return false;
         if (System.currentTimeMillis() >= end) {
             combatTimer.remove(player.getUniqueId());
-            entferneBossBar(player.getUniqueId());
+            combatEndCleanup(player.getUniqueId(), true);
             return false;
         }
         return true;
@@ -101,36 +110,39 @@ public class CombatManager {
 
     public void entferneCombat(UUID uuid) {
         combatTimer.remove(uuid);
-        entferneBossBar(uuid);
-        Player p = Bukkit.getPlayer(uuid);
-        if (p != null) plugin.getItemLimitManager().resetteZaehler(p);
+        combatEndCleanup(uuid, false);
     }
 
-    /**
-     * Admin: Setzt Spieler für genau [sekunden] in Combat.
-     * Schreibt BossBar + sendet Start-Nachricht wenn er vorher nicht im Combat war.
-     */
+    /** Admin: Setzt einen Spieler für die angegebene Dauer in Combat. */
     public void setzeCombatAdmin(Player player, int sekunden) {
-        long end = System.currentTimeMillis() + sekunden * 1000L;
-        boolean warImCombat = combatTimer.containsKey(player.getUniqueId());
+        int dauer = Math.max(1, Math.min(3600, sekunden));
+        boolean warImCombat = isImCombat(player);
+        long end = System.currentTimeMillis() + dauer * 1000L;
         combatTimer.put(player.getUniqueId(), end);
         if (!warImCombat) {
+            plugin.getItemLimitManager().resetteZaehler(player);
             erstelleBossBar(player);
         } else {
-            // BossBar sofort aktualisieren damit neue Zeit stimmt
             aktualisiereBossBar(player, end, System.currentTimeMillis());
         }
     }
 
-    /**
-     * Admin: Ändert die verbleibende Combat-Zeit eines Spielers der bereits im Combat ist.
-     * Sendet keine Start-Nachricht. Nur aufrufen wenn isImCombat() true ist.
-     */
+    /** Ändert die verbleibende Combat-Zeit ohne eine neue Combat-Phase zu starten. */
     public void setzeCombatDauer(Player player, int sekunden) {
-        if (!combatTimer.containsKey(player.getUniqueId())) return;
-        long end = System.currentTimeMillis() + sekunden * 1000L;
+        if (!isImCombat(player)) return;
+        long end = System.currentTimeMillis() + Math.max(1, Math.min(3600, sekunden)) * 1000L;
         combatTimer.put(player.getUniqueId(), end);
         aktualisiereBossBar(player, end, System.currentTimeMillis());
+    }
+
+    private void combatEndCleanup(UUID uuid, boolean benachrichtige) {
+        entferneBossBar(uuid);
+        plugin.getItemLimitManager().resetteZaehler(uuid);
+        Player player = Bukkit.getPlayer(uuid);
+        if (benachrichtige && player != null) {
+            player.sendMessage(plugin.getConfig().getString(
+                "combat.nachricht-ende", "§aDu bist nicht mehr im Kampf."));
+        }
     }
 
     // ── Bossbar ──────────────────────────────────────────────────────────────
@@ -149,28 +161,33 @@ public class CombatManager {
     private void aktualisiereBossBar(Player player, long endTime, long now) {
         BossBar bar = combatBars.get(player.getUniqueId());
         if (bar == null) return;
-        int sek = (int) Math.max(0, (endTime - now) / 1000);
-        int max = plugin.getConfig().getInt("combat.max-dauer", 30);
-        bar.setProgress(Math.max(0, Math.min(1.0, (double) sek / max)));
+
+        int sekunden = (int) Math.max(0, (endTime - now) / 1000);
+        int maxDauer = Math.max(1, plugin.getConfig().getInt("combat.max-dauer", 30));
+        bar.setProgress(Math.max(0, Math.min(1.0, (double) sekunden / maxDauer)));
         bar.setTitle(plugin.getConfig()
             .getString("combat-bossbar.titel", "§f⚔ Combat: §e{sekunden}s")
-            .replace("{sekunden}", String.valueOf(sek)));
+            .replace("{sekunden}", String.valueOf(sekunden)));
         bar.setColor(parseFarbe(plugin.getConfig().getString("combat-bossbar.farbe", "WHITE")));
     }
 
     private void entferneBossBar(UUID uuid) {
         BossBar bar = combatBars.remove(uuid);
-        if (bar != null) { bar.removeAll(); bar.setVisible(false); }
+        if (bar != null) {
+            bar.removeAll();
+            bar.setVisible(false);
+        }
     }
 
     public void setCombatBossbarFarbe(String farbe) {
-        plugin.getConfig().set("combat-bossbar.farbe", farbe.toUpperCase());
+        plugin.getConfig().set("combat-bossbar.farbe", farbe.toUpperCase(java.util.Locale.ROOT));
         plugin.saveConfigMitTimestamp();
-        combatBars.forEach((uuid, bar) -> bar.setColor(parseFarbe(farbe)));
+        combatBars.values().forEach(bar -> bar.setColor(parseFarbe(farbe)));
     }
 
     public static BarColor parseFarbe(String farbe) {
-        try { return BarColor.valueOf(farbe.toUpperCase()); }
-        catch (Exception e) { return BarColor.WHITE; }
+        if (farbe == null) return BarColor.WHITE;
+        try { return BarColor.valueOf(farbe.toUpperCase(java.util.Locale.ROOT)); }
+        catch (IllegalArgumentException e) { return BarColor.WHITE; }
     }
 }

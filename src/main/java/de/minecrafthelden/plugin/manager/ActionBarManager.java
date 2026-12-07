@@ -18,7 +18,7 @@ public class ActionBarManager {
     }
 
     public void start() {
-        int ticks = plugin.getConfig().getInt("actionbar-ticks", 10);
+        int ticks = Math.max(1, plugin.getConfig().getInt("actionbar-ticks", 10));
         task = Bukkit.getScheduler().runTaskTimer(plugin, () -> {
             for (Player p : Bukkit.getOnlinePlayers()) senden(p);
         }, ticks, ticks);
@@ -66,7 +66,9 @@ public class ActionBarManager {
         // Combat-Timer (nicht im Duel zeigen, da Bossbar das übernimmt)
         CombatManager cm = plugin.getCombatManager();
         boolean imDuel = plugin.getDuelManager() != null && plugin.getDuelManager().isImDuel(player);
-        if (!imDuel && cm != null && cm.isImCombat(player)) {
+        boolean imTeamDuel = plugin.getTeamDuelManager() != null
+            && plugin.getTeamDuelManager().isImTeamDuel(player);
+        if (!imDuel && !imTeamDuel && cm != null && cm.isImCombat(player)) {
             text.append("   §c⚔ §e").append(cm.getVerbleibendeSekunden(player)).append("s");
         }
 

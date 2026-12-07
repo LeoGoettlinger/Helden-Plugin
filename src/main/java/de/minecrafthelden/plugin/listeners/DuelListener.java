@@ -21,50 +21,79 @@ public class DuelListener implements Listener {
     // Schaden-Kontrolle: Friendly-Fire + Externe Angriffe blockieren
     @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
     public void onDamage(EntityDamageByEntityEvent event) {
-        if (!(event.getEntity() instanceof Player geschaedigt)) return;
-
-        boolean imDuel     = plugin.getDuelManager().isImDuel(geschaedigt);
-        boolean imTeamDuel = plugin.getTeamDuelManager().isImTeamDuel(geschaedigt);
-        if (!imDuel && !imTeamDuel) return;
-
-        // Angreifer ermitteln (direkt oder via Projektil)
+        Player ziel = event.getEntity() instanceof Player player ? player : null;
         Player angreifer = null;
-        if (event.getDamager() instanceof Player p) {
-            angreifer = p;
-        } else if (event.getDamager() instanceof Projectile proj
-                   && proj.getShooter() instanceof Player p) {
-            angreifer = p;
+        if (event.getDamager() instanceof Player player) {
+            angreifer = player;
+        } else if (event.getDamager() instanceof Projectile projectile
+                && projectile.getShooter() instanceof Player shooter) {
+            angreifer = shooter;
         }
-        if (angreifer == null) return; // Mob/Umwelt → erlaubt
 
-        String pre = plugin.getConfig().getString("prefix", "§8[§cHelden§8] §r");
-
-        // ── Team-Duel Logik ──
-        if (imTeamDuel) {
-            // Friendly-Fire im selben Team blockieren
-            if (plugin.getTeamDuelManager().sindImGleichenTeam(angreifer, geschaedigt)) {
-                event.setCancelled(true);
-                angreifer.sendMessage(pre + "§cFriendly Fire! Du kannst dein eigenes Team nicht angreifen.");
-                return;
-            }
-            // Spieler aus dem gleichen Team-Duel (gegnerisches Team) → erlaubt
-            if (plugin.getTeamDuelManager().sindImTeamDuelMiteinander(angreifer, geschaedigt)) return;
-            // Externer Angriff → blockieren
+        boolean zielImCountdown = ziel != null
+            && (plugin.getDuelManager().isInCountdown(ziel)
+                || plugin.getTeamDuelManager().isInCountdown(ziel));
+        boolean angreiferImCountdown = angreifer != null
+            && (plugin.getDuelManager().isInCountdown(angreifer)
+                || plugin.getTeamDuelManager().isInCountdown(angreifer));
+        if (zielImCountdown || angreiferImCountdown) {
             event.setCancelled(true);
-            angreifer.sendMessage(pre + "§cDu kannst keine Spieler angreifen die in einem Duel sind!");
             return;
         }
 
-        // ── 1v1 Duel Logik ──
-        if (plugin.getDuelManager().sindImDuelMiteinander(angreifer, geschaedigt)) return;
-        event.setCancelled(true);
-        angreifer.sendMessage(pre + "§cDu kannst keine Spieler angreifen die in einem Duel sind!");
+        boolean angreiferImTeamDuel = angreifer != null
+            && plugin.getTeamDuelManager().isImTeamDuel(angreifer);
+        boolean zielImTeamDuel = ziel != null
+            && plugin.getTeamDuelManager().isImTeamDuel(ziel);
+        boolean angreiferImDuel = angreifer != null
+            && plugin.getDuelManager().isImDuel(angreifer);
+        boolean zielImDuel = ziel != null
+            && plugin.getDuelManager().isImDuel(ziel);
+        if (!angreiferImTeamDuel && !zielImTeamDuel && !angreiferImDuel && !zielImDuel) return;
+        if (angreifer == null) return; // Umwelt-/Mob-Schaden bleibt erlaubt.
+
+        String pre = plugin.getConfig().getString("prefix", "§8[§cHelden§8] §r");
+        boolean blockiert = true;
+        String meldung = "Du kannst keine Spieler angreifen, die in einem Duel sind.";
+
+        if (angreiferImTeamDuel && zielImTeamDuel
+                && plugin.getTeamDuelManager().sindImTeamDuelMiteinander(angreifer, ziel)) {
+            if (angreifer.equals(ziel)) return; // Selbstschaden ist kein Friendly Fire.
+            if (plugin.getTeamDuelManager().sindImGleichenTeam(angreifer, ziel)) {
+                meldung = "Friendly Fire! Du kannst dein eigenes Team nicht angreifen.";
+            } else {
+                blockiert = false; // Gegnerisches Team desselben Team-Duels.
+            }
+        } else if (angreiferImDuel && zielImDuel
+                && plugin.getDuelManager().sindImDuelMiteinander(angreifer, ziel)) {
+            blockiert = false;
+        } else if (angreiferImTeamDuel || angreiferImDuel) {
+            meldung = "Du kannst niemanden außerhalb deines Duels angreifen.";
+        }
+
+        if (blockiert) {
+            event.setCancelled(true);
+            angreifer.sendMessage(pre + "§c" + meldung);
+        }
     }
 
     // Tod im Duel → kein Herz-Verlust
     @EventHandler(priority = EventPriority.HIGHEST)
     public void onDeath(PlayerDeathEvent event) {
         Player verlierer = event.getEntity();
+
+        if (plugin.getDuelManager().isInCountdown(verlierer)) {
+            plugin.getDuelManager().cancelCountdownOnDeath(verlierer,
+                plugin.getConfig().getString("prefix", "§8[§cHelden§8] §r")
+                    + "§cDas Duel wurde wegen eines Todes während des Countdowns abgebrochen.");
+            return;
+        }
+        if (plugin.getTeamDuelManager().isInCountdown(verlierer)) {
+            plugin.getTeamDuelManager().cancelCountdown(verlierer,
+                plugin.getConfig().getString("prefix", "§8[§cHelden§8] §r")
+                    + "§cDas Team-Duel wurde wegen eines Todes während des Countdowns abgebrochen.");
+            return;
+        }
 
         // ── Team-Duel Tod ──
         if (plugin.getTeamDuelManager().isImTeamDuel(verlierer)) {
@@ -88,6 +117,19 @@ public class DuelListener implements Listener {
     @EventHandler
     public void onQuit(PlayerQuitEvent event) {
         Player player = event.getPlayer();
+
+        if (plugin.getDuelManager().isInCountdown(player)) {
+            plugin.getDuelManager().cancelCountdownOnQuit(player,
+                plugin.getConfig().getString("prefix", "§8[§cHelden§8] §r")
+                    + "§7Das Duel wurde abgebrochen, weil ein Spieler den Server verlassen hat.");
+            return;
+        }
+        if (plugin.getTeamDuelManager().isInCountdown(player)) {
+            plugin.getTeamDuelManager().cancelCountdown(player,
+                plugin.getConfig().getString("prefix", "§8[§cHelden§8] §r")
+                    + "§7Das Team-Duel wurde abgebrochen, weil ein Spieler den Server verlassen hat.");
+            return;
+        }
 
         // Team-Duel Abgang
         if (plugin.getTeamDuelManager().isImTeamDuel(player)) {

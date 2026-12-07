@@ -86,9 +86,13 @@ public class ItemLimitManager {
         return map.getOrDefault(itemKey, 0);
     }
 
-    /** Zähler zurücksetzen wenn Combat endet */
+    /** Zähler zurücksetzen wenn Combat endet. */
     public void resetteZaehler(Player player) {
-        nutzungsZaehler.remove(player.getUniqueId());
+        resetteZaehler(player.getUniqueId());
+    }
+
+    public void resetteZaehler(UUID uuid) {
+        nutzungsZaehler.remove(uuid);
     }
 
     // ── Duel-Nutzungs-Limit ──────────────────────────────────────────────────────
@@ -126,7 +130,11 @@ public class ItemLimitManager {
     }
 
     public void resetteDuelZaehler(Player player) {
-        duelZaehler.remove(player.getUniqueId());
+        resetteDuelZaehler(player.getUniqueId());
+    }
+
+    public void resetteDuelZaehler(UUID uuid) {
+        duelZaehler.remove(uuid);
     }
 
     // ── Team-Duel-Nutzungs-Limit ────────────────────────────────────────────────
@@ -164,7 +172,11 @@ public class ItemLimitManager {
     }
 
     public void resetteTeamDuelZaehler(Player player) {
-        teamDuelZaehler.remove(player.getUniqueId());
+        resetteTeamDuelZaehler(player.getUniqueId());
+    }
+
+    public void resetteTeamDuelZaehler(UUID uuid) {
+        teamDuelZaehler.remove(uuid);
     }
 
     // ── Inventar-Limit (bestehendes System – prüft Inventargröße) ────────────

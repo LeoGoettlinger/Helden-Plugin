@@ -1,0 +1,54 @@
+name: Build
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Paper ${{ matrix.paper }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        paper: ['26.2', '26.3']
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Set up Java 25
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '25'
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Test and build
+        run: ./gradlew --no-daemon clean build -PpaperVersion=${{ matrix.paper }}
+
+      - name: Verify packaged plugin
+        run: |
+          python3 - <<'PY'
+          from zipfile import ZipFile
+
+          with ZipFile('build/libs/MinecraftHelden.jar') as jar:
+              assert 'plugin.yml' in jar.namelist(), 'plugin.yml is missing from the JAR'
+              metadata = jar.read('plugin.yml').decode('utf-8')
+
+          assert "api-version: '26.2'" in metadata, 'unexpected api-version in plugin.yml'
+          assert 'authors: [SampleCraft]' in metadata, 'author metadata is missing'
+          assert "version: '3.12'" in metadata, 'unexpected plugin version'
+          PY
+
+      - name: Upload plugin JAR
+        uses: actions/upload-artifact@v4
+        with:
+          name: MinecraftHelden-paper-${{ matrix.paper }}
+          path: build/libs/MinecraftHelden.jar
+          if-no-files-found: error
